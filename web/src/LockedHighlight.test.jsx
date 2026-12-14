@@ -12,7 +12,7 @@ test('names the locked activity', () => {
 });
 
 test('the button turns the lock off', () => {
-    const onTurnOff = jest.fn();
+    const onTurnOff = vi.fn();
     render(<LockedHighlight activity={activity} onTurnOff={onTurnOff} />);
 
     userEvent.click(screen.getByRole('button', { name: 'Turn off' }));

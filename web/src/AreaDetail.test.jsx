@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import AreaDetail from './AreaDetail';
 
 const renderDetail = (props) => {
-    const handlers = { onLoad: jest.fn(), onClear: jest.fn() };
+    const handlers = { onLoad: vi.fn(), onClear: vi.fn() };
     render(<AreaDetail status="idle" count={null} maxPoints={200} loadedCount={null} {...handlers} {...props} />);
     return handlers;
 };

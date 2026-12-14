@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import SettingsMenu from './SettingsMenu';
 
 const openSettings = (useLocationHistory = false, highlightOnHover = true, lowPerformance = true) => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     render(<SettingsMenu settings={{ useLocationHistory, highlightOnHover, lowPerformance }} onChange={onChange} />);
     userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     return onChange;

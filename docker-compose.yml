@@ -62,8 +62,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      REACT_APP_API_URL: http://localhost:3001
-      REACT_APP_MAPBOX_TOKEN: ${REACT_APP_MAPBOX_TOKEN}
+      # The second name is from before the move to Vite, so that older .env files still work.
+      VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-${REACT_APP_MAPBOX_TOKEN:-}}
     depends_on:
       api:
         condition: service_started

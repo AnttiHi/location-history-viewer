@@ -23,7 +23,7 @@ import { createHoverIndex } from "./utils/functions/hoverIndex";
 import { getBearing } from "./utils/functions/getBearing";
 import { hslToRgb } from "./utils/functions/hslToRgb";
 
-const MAPBOX_TOKEN = process.env.REACT_APP_MAPBOX_TOKEN;
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
 const DEFAULT_LAYERS = {
     map: { visible: true, opacity: 100, style: "mapbox://styles/mapbox/dark-v11" },

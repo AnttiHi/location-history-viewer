@@ -7,9 +7,9 @@ const coords = { longitude: 25.5, latitude: 65, accuracy: 12 };
 
 let geolocation;
 beforeEach(() => {
-    geolocation = { watchPosition: jest.fn(() => 7), clearWatch: jest.fn() };
+    geolocation = { watchPosition: vi.fn(() => 7), clearWatch: vi.fn() };
     Object.defineProperty(navigator, 'geolocation', { value: geolocation, configurable: true });
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
     delete navigator.geolocation;

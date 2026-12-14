@@ -48,7 +48,7 @@ test('shows a menu with an on/off switch for each layer', () => {
 });
 
 test('reports a layer being switched without expanding its menu', () => {
-    const onChange = jest.fn();
+    const onChange = vi.fn();
     render(<Controls onChange={onChange} />);
 
     userEvent.click(screen.getByRole('switch', { name: 'Show Points' }));

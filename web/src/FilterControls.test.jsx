@@ -6,7 +6,7 @@ import { hexToHsv, hsvToHex } from './utils/functions/color';
 const activities = [{ type: 'Walking', count: 3000 }, { type: 'Frisbee_disc', count: 5 }];
 
 const renderActivities = (props = {}) => {
-    const handlers = { onHiddenChange: jest.fn(), onColorChange: jest.fn() };
+    const handlers = { onHiddenChange: vi.fn(), onColorChange: vi.fn() };
     render(<ActivityMenu activities={activities} hidden={[]} colors={{}} open onToggle={() => {}} {...handlers} {...props} />);
     return handlers;
 };
@@ -48,7 +48,7 @@ test('colours survive conversion to the wheel and back', () => {
 describe('date menu', () => {
     const limits = { min: '2018-06-02', max: '2026-09-15' };
     const renderDates = (dateRange = { from: '', to: '' }) => {
-        const onChange = jest.fn();
+        const onChange = vi.fn();
         render(<DateMenu dateRange={dateRange} limits={limits} onChange={onChange} open onToggle={() => {}} />);
         return onChange;
     };

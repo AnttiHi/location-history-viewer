@@ -36,7 +36,7 @@ test('fills options missing from saved settings and keeps user-added keys', () =
 });
 
 test('falls back to defaults for damaged or wrongly shaped values', () => {
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     window.localStorage.setItem(KEY, '{not json');
     expect(renderHook(() => usePersistentState('test', { a: 1 })).result.current[0]).toEqual({ a: 1 });
 

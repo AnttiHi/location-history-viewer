@@ -6,10 +6,10 @@ import { getCount, getDateRange, getPoints, getTypes } from './data';
 const mockBounds = [24, 60, 25, 61];
 let mockLayers;
 
-jest.mock('./data');
+vi.mock('./data');
 // Drawing needs WebGL, so these only keep what they are given.
-jest.mock('@deck.gl/react', () => {
-    const React = require('react');
+vi.mock('@deck.gl/react', async () => {
+    const React = await import('react');
     return {
         DeckGL: ({ ref, layers }) => {
             mockLayers = layers;
@@ -18,13 +18,12 @@ jest.mock('@deck.gl/react', () => {
         },
     };
 });
-jest.mock('@deck.gl/layers', () => {
+vi.mock('@deck.gl/layers', () => {
     class Layer { constructor(props) { Object.assign(this, props); } }
     return { ScatterplotLayer: Layer, LineLayer: Layer };
 });
-jest.mock('@deck.gl/aggregation-layers', () => ({ HeatmapLayer: class {} }));
-// Virtual, as this version of Jest cannot find modules listed under "exports" in package.json.
-jest.mock('react-map-gl/mapbox', () => ({ Map: () => null }), { virtual: true });
+vi.mock('@deck.gl/aggregation-layers', () => ({ HeatmapLayer: class {} }));
+vi.mock('react-map-gl/mapbox', () => ({ Map: () => null }));
 
 const point = (id, lat = 65, lng = 25.5) => ({
     id,
@@ -53,12 +52,12 @@ function serve({ points = [point(1), point(3)], step = 2, areaCount = 1, areaPoi
 
 beforeEach(() => {
     localStorage.clear();
-    jest.spyOn(console, 'log').mockImplementation(() => {});
-    jest.spyOn(console, 'warn').mockImplementation(() => {});
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('loading', () => {
     test('shows progress until the points are drawn', async () => {
