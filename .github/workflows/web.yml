@@ -24,7 +24,14 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: Check that there is a Mapbox token
+        if: github.ref == 'refs/heads/main'
+        run: test -n "$VITE_MAPBOX_TOKEN" || { echo "::error::Add the secret VITE_MAPBOX_TOKEN under Settings > Secrets and variables > Actions"; exit 1; }
+        env:
+          VITE_MAPBOX_TOKEN: ${{ secrets.VITE_MAPBOX_TOKEN }}
       - run: npm run build
+        env:
+          VITE_MAPBOX_TOKEN: ${{ secrets.VITE_MAPBOX_TOKEN }}
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

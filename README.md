@@ -40,4 +40,6 @@ Zooming in shows every point of the visible area, once it has at most 200,000 of
 
 ## Background map
 
-The background map comes from [OpenFreeMap](https://openfreemap.org), which needs no account or token. It can see which areas of the map are viewed, but not your points.
+The background map comes from [Mapbox](https://www.mapbox.com). It can see which areas of the map are viewed, but not your points.
+
+To run your own copy, rename "web/.env.example" to "web/.env.local" and add a Mapbox token. Without one, the points are shown without a background map.

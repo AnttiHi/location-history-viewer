@@ -3,7 +3,8 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 const LICENSES = "licenses.md";
-const MAP_SOURCE = "https://tiles.openfreemap.org";
+// The second address receives usage data from the map.
+const MAP_SOURCES = "https://api.mapbox.com https://events.mapbox.com";
 
 // Where the page may load things from and connect to, so that the browser stops anything that would send data elsewhere.
 const CONTENT_SECURITY_POLICY = [
@@ -11,8 +12,8 @@ const CONTENT_SECURITY_POLICY = [
     "script-src 'self' 'wasm-unsafe-eval'", // some zips are unpacked with WebAssembly
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${MAP_SOURCE}`,
-    `connect-src 'self' ${MAP_SOURCE}`,
+    "img-src 'self' data: blob:",
+    `connect-src 'self' ${MAP_SOURCES}`,
     "manifest-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",

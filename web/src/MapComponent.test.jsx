@@ -27,7 +27,7 @@ vi.mock('@deck.gl/layers', () => {
     return { ScatterplotLayer: Layer, LineLayer: Layer };
 });
 vi.mock('@deck.gl/aggregation-layers', () => ({ HeatmapLayer: class {} }));
-vi.mock('react-map-gl/maplibre', () => ({ Map: () => null }));
+vi.mock('react-map-gl/mapbox', () => ({ Map: () => null }));
 
 let lastId = 0;
 // Points with the given longitudes, one second apart.
@@ -234,7 +234,7 @@ describe('drawing', () => {
         render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         const credits = document.createElement('div');
-        credits.className = 'maplibregl-ctrl';
+        credits.className = 'mapboxgl-ctrl';
         const event = { srcEvent: { target: credits } };
         await act(async () => {
             mockDeck.onHover(cursor, event);

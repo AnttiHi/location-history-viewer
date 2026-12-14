@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useRef, useState, useMemo } from "react"
 import { DeckGL } from "@deck.gl/react";
 import { ScatterplotLayer, LineLayer} from "@deck.gl/layers";
 import {HeatmapLayer} from "@deck.gl/aggregation-layers";
-import { Map as BackgroundMap } from "react-map-gl/maplibre";
-import "maplibre-gl/dist/maplibre-gl.css";
+import { Map as BackgroundMap } from "react-map-gl/mapbox";
+import "mapbox-gl/dist/mapbox-gl.css";
 import "./MapComponent.css";
 import LayerControls from './LayerControls';
 import { ActivityMenu, DateMenu } from "./FilterControls";
@@ -52,7 +52,7 @@ const toPointData = ({ length, positions }, attributes) => ({
 });
 
 // The credits are on top of the points, so those under them cannot be pointed at.
-const isOnCredits = (event) => Boolean(event?.srcEvent?.target?.closest?.(".maplibregl-ctrl"));
+const isOnCredits = (event) => Boolean(event?.srcEvent?.target?.closest?.(".mapboxgl-ctrl"));
 
 // Leaves room for the buttons, and for the panel beside the map where the screen is large enough to show it.
 function startView({ bounds }) {
@@ -339,9 +339,11 @@ export default function MapComponent({ start, importResult = null, isExample = f
                 }}
                 style={{ width: '100%', height: '100%' }}
             >
-                {layers.map.visible && (
+                {layers.map.visible && import.meta.env.VITE_MAPBOX_TOKEN && (
                     <BackgroundMap
+                        mapboxAccessToken={import.meta.env.VITE_MAPBOX_TOKEN}
                         mapStyle={MAP_STYLES[toMapStyle(layers.map.style)].url}
+                        projection="mercator" // the points are drawn for a flat map, not a globe
                         ref={setMapInstance}
                     />
                 )}
