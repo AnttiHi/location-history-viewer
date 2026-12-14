@@ -15,6 +15,7 @@ import LockedHighlight from "./LockedHighlight";
 import SettingsMenu from "./SettingsMenu";
 import useDeviceLocation from "./useDeviceLocation";
 import usePersistentState from "./usePersistentState";
+import { getCount, getDateRange, getPoints, getTypes } from "./data";
 import { mergeAreaDetail } from "./utils/functions/areaDetail";
 import { defaultActivityColor, hexToRgb } from "./utils/functions/color";
 import { dateRangeToTimes, toLocalDate } from "./utils/functions/dates";
@@ -38,11 +39,6 @@ const LOW_PERFORMANCE_MAX_POINTS = 200000;
 // Most points loaded on top of those when asking for full detail of an area.
 const AREA_MAX_POINTS = 200000;
 const AREA_IDLE = { status: "idle", count: null };
-// The API runs on the machine that served the page, which is not localhost when opened from a phone.
-// A secure page cannot use the plain HTTP address, so the HTTPS server passes these on to the API.
-const API_URL = window.location.protocol === "https:"
-    ? `${window.location.origin}/api`
-    : `http://${window.location.hostname}:3001`;
 const HOVER_RADIUS_PIXELS = 10;
 const HIGHLIGHT_COLOR = [255, 255, 255];
 const LOCATION_COLOR = [59, 130, 246];
@@ -54,14 +50,6 @@ const NO_ENTRIES = {};
 const NO_ACTIVITIES = [];
 
 const activityOf = (point) => point.type || "Other";
-
-async function fetchJson(path, params, signal) {
-    const response = await fetch(`${API_URL}${path}?${new URLSearchParams(params)}`, { signal });
-    if (!response.ok) throw new Error(`Request to ${path} failed: ${response.status}`);
-    const body = await response.json();
-    signal.throwIfAborted();
-    return body;
-}
 
 function createPointParser() {
     // Points of an activity share one id string, instead of millions of parsed copies.
@@ -148,7 +136,6 @@ export default function MapComponent() {
         let currentPage = 1;
         const parsePoint = createPointParser();
         const pageSize = 500000;
-        const samplingParams = maxPoints === null ? {} : { max_points: maxPoints };
 
         setData((prev) => ({ ...prev, geoData: [], step: 1 }));
         setArea(null);
@@ -157,10 +144,8 @@ export default function MapComponent() {
         setDateLimits({ min: "", max: "" });
         setActivities(null);
 
-        const fetchFromSource = (path, params = {}) => fetchJson(path, { ...params, source: dataSource }, signal);
-
         const fetchTimestamps = async () => {
-            const timestampData = await fetchFromSource("/timestamps");
+            const timestampData = await getDateRange({ source: dataSource, signal });
 
             if (!timestampData?.first_timestamp || !timestampData?.last_timestamp) return;
 
@@ -171,18 +156,18 @@ export default function MapComponent() {
         };
 
         const fetchActivities = async () => {
-            setActivities(await fetchFromSource("/locations/types"));
+            setActivities(await getTypes({ source: dataSource, signal }));
         };
 
         const fetchTotal = async () => {
-            const { count, step } = await fetchFromSource("/locations/count", samplingParams);
+            const { count, step } = await getCount({ source: dataSource, maxPoints, signal });
 
             setData((prev) => ({ ...prev, step }));
             setLoadProgress((prev) => ({ ...prev, total: count }));
         };
 
         const fetchPage = async (page) => {
-            const pageData = await fetchFromSource("/locations", { ...samplingParams, page, limit: pageSize });
+            const pageData = await getPoints({ source: dataSource, maxPoints, page, limit: pageSize, signal });
 
             const enrichedData = pageData.map(parsePoint);
 
@@ -228,18 +213,17 @@ export default function MapComponent() {
         const controller = new AbortController();
         areaController.current = controller;
 
-        const [minLng, minLat, maxLng, maxLat] = bounds;
-        const params = { minLng, minLat, maxLng, maxLat, source: dataSource };
+        const selection = { source: dataSource, bounds, signal: controller.signal };
         setAreaLoad({ status: "loading", count: null });
 
         try {
-            const { count } = await fetchJson("/locations/count", params, controller.signal);
+            const { count } = await getCount(selection);
             if (count > AREA_MAX_POINTS) {
                 setAreaLoad({ status: "tooMany", count });
                 return;
             }
 
-            const areaData = await fetchJson("/locations", { ...params, page: 1, limit: AREA_MAX_POINTS }, controller.signal);
+            const areaData = await getPoints({ ...selection, page: 1, limit: AREA_MAX_POINTS });
             const parsePoint = createPointParser();
             // Only one area is kept, so loading more of them does not add up.
             setArea({ bounds, points: areaData.map((d) => ({ ...parsePoint(d), detailed: true })) });
