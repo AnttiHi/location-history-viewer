@@ -1,0 +1,14 @@
+{
+  "Data Source": "derived:com.google.location.sample:com.google.android.gms:merge_location_samples",
+  "Data Points": [{
+    "fitValue": [{ "value": { "fpVal": 60.1700001 } }, { "value": { "fpVal": 24.94 } }, { "value": { "fpVal": 20 } }],
+    "originDataSourceId": "",
+    "endTimeNanos": 1564642800250000000,
+    "dataTypeName": "com.google.location.sample",
+    "startTimeNanos": 1564642800250000000
+  }, {
+    "fitValue": [{ "value": { "fpVal": 70 } }],
+    "dataTypeName": "com.google.heart_rate.bpm",
+    "startTimeNanos": 1564642801000000000
+  }]
+}

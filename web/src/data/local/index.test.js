@@ -96,7 +96,7 @@ test('an import hands its points to the data worker, and asks the browser to kee
     expect(persist).not.toHaveBeenCalled();
 
     dataWorker.answer({ id: dataWorker.sent[1].id, result: { added: 5 } });
-    await expect(result).resolves.toEqual({ added: 5, found: 7, ...stats });
+    await expect(result).resolves.toEqual({ added: 5, found: 7, sources: ['activity'], ...stats });
     expect(persist).toHaveBeenCalledTimes(1);
 });
 
@@ -104,7 +104,7 @@ test('saves nothing when no file was read', async () => {
     const { result, dataWorker, importer } = await startImport();
     importer.answer({ result: { datasets: {}, files: [], stats } });
 
-    await expect(result).resolves.toEqual({ added: 0, found: 0, ...stats });
+    await expect(result).resolves.toEqual({ added: 0, found: 0, sources: [], ...stats });
     expect(dataWorker.sent).toHaveLength(1);
 });
 

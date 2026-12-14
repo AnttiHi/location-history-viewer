@@ -105,3 +105,18 @@ test('stops when the points do not fit, even compressed to a third', async () =>
     await expect(importFiles(files, { maxBytes: 69 })).rejects.toMatchObject({ name: 'QuotaExceededError' });
     await expect(importFiles(files, { maxBytes: 70 })).resolves.toBeDefined();
 });
+
+test('reads every format, and keeps activities apart from location history', async () => {
+    const names = ['run.gpx', 'places.kml', 'ride.fit', 'records.json', 'timeline.json', 'other.json', 'fit-heart-rate.json', 'cut-off.fit'];
+    const { datasets, files, stats } = await importFiles([
+        await zip('takeout.zip', Object.fromEntries(names.map((name) => [`Takeout/${name}`, fixture(name)]))),
+        file('timeline.json.gz', gzipSync(fixture('fit-locations.json'))),
+    ]);
+
+    expect(stats).toEqual({ ...noStats, read: 6, broken: 1, unsupported: 2, withoutPosition: 1 });
+    expect(datasets.activity.length).toBe(4 + 6 + 3);
+    expect(datasets.location_history.length).toBe(2 + 3 + 1);
+    expect(datasets.location_history.activities).toHaveLength(1);
+    // Files without anything to read yet are not remembered, so that a later version can read them.
+    expect(files.map(({ contents }) => contents.length)).toEqual([5, 1]);
+});

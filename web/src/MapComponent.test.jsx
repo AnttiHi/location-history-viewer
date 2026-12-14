@@ -220,7 +220,7 @@ describe('importing files', () => {
         expect(drawnIds()).toEqual([]);
 
         serve();
-        importFiles.mockResolvedValue({ added: 2, found: 2, read: 1, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 });
+        importFiles.mockResolvedValue({ added: 2, found: 2, sources: ['activity'], read: 1, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 });
         userEvent.upload(screen.getByLabelText('Files to import'), [new File(['x'], 'a.tcx')]);
 
         await waitFor(() => expect(drawnIds()).toEqual([1, 3]));

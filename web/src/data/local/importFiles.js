@@ -1,14 +1,26 @@
 import { BlobReader, ZipReader, configure } from "@zip.js/zip.js";
 import { BYTES_PER_POINT, DatasetBuilder } from "./columns";
 import { getFileKey } from "./fileKey";
-import { createTcxParser } from "./tcx";
+import { createFitParser } from "./formats/fit";
+import { createGpxParser } from "./formats/gpx";
+import { createJsonParser } from "./formats/json";
+import { createKmlParser } from "./formats/kml";
+import { createTcxParser } from "./formats/tcx";
 
 // This already runs in a worker.
 configure({ useWebWorkers: false });
 
 // File ending -> source of its points and how to read it. The source follows from the format alone,
 // so renaming a phone export cannot make it pass for an activity.
-const FORMATS = { tcx: { source: "activity", createParser: createTcxParser } };
+// A parser takes the file in pieces with write(bytes), and throws if it is broken. end() can return how many
+// activities were left out as withoutPosition, and recognised as false for a file that has nothing to read.
+const FORMATS = {
+    tcx: { source: "activity", createParser: createTcxParser },
+    gpx: { source: "activity", createParser: createGpxParser },
+    fit: { source: "activity", createParser: createFitParser },
+    kml: { source: "activity", createParser: createKmlParser },
+    json: { source: "location_history", createParser: createJsonParser },
+};
 const PROGRESS_INTERVAL = 200;
 // Browsers compress what they save, real activities to about half. Below this it surely does not fit.
 const SMALLEST_SAVED_SHARE = 1 / 3;
@@ -95,6 +107,13 @@ export async function importFiles(files, { knownKeys = [], maxBytes = Infinity, 
     let lastReport = -Infinity;
     const countPoints = () => Object.values(builders).reduce((sum, builder) => sum + builder.length, 0);
 
+    // Looked at all the time, as a single file can have the history of many years.
+    const checkSpace = () => {
+        if (countPoints() * BYTES_PER_POINT * SMALLEST_SAVED_SHARE > maxBytes) {
+            throw new DOMException("The points do not fit in the browser's storage", "QuotaExceededError");
+        }
+    };
+
     const reportProgress = () => {
         const now = performance.now();
         if (now - lastReport < PROGRESS_INTERVAL) return;
@@ -117,20 +136,28 @@ export async function importFiles(files, { knownKeys = [], maxBytes = Infinity, 
                 },
             });
             const contents = isGzip(item.name) ? counter.readable.pipeThrough(new DecompressionStream("gzip")) : counter.readable;
-            await Promise.all([item.writeTo(counter.writable), readAll(contents, (bytes) => parser.write(bytes))]);
-            stats.withoutPosition += parser.end().withoutPosition;
+            await Promise.all([item.writeTo(counter.writable), readAll(contents, (bytes) => {
+                parser.write(bytes);
+                checkSpace();
+            })]);
+            const { withoutPosition = 0, recognised = true } = await parser.end();
+            checkSpace();
+            // Not remembered as read, as a later version of the app may know what to do with it.
+            if (!recognised) {
+                stats.unsupported++;
+                continue;
+            }
+            stats.withoutPosition += withoutPosition;
             stats.read++;
             if (!readFrom.has(item.picked)) readFrom.set(item.picked, []);
             readFrom.get(item.picked).push(item.key);
         } catch (error) {
-            // Running out of memory is not the fault of the file, so it is not hidden as one that is broken.
-            if (error instanceof RangeError) throw error;
+            // Running out of memory or space is not the fault of the file, so it is not hidden as one that is broken.
+            if (error instanceof RangeError || error.name === "QuotaExceededError") throw error;
             builder.rollBack(mark);
             stats.broken++;
-        }
-        bytesRead = bytesBefore + item.size;
-        if (countPoints() * BYTES_PER_POINT * SMALLEST_SAVED_SHARE > maxBytes) {
-            throw new DOMException("The points do not fit in the browser's storage", "QuotaExceededError");
+        } finally {
+            bytesRead = bytesBefore + item.size;
         }
     }
     await close();

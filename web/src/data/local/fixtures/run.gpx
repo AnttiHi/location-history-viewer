@@ -1,0 +1,26 @@
+
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Invented" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+  <metadata><time>2020-01-01T00:00:00Z</time></metadata>
+  <wpt lat="1" lon="2"><time>2020-01-01T00:00:00Z</time></wpt>
+  <trk>
+    <name>Morning &amp; evening</name>
+    <type>trail_running</type>
+    <trkseg>
+      <trkpt lat="60.17" lon="24.94"><ele>12.4</ele></trkpt>
+      <trkpt lat="60.1701" lon="24.9401"><ele>12.4</ele><time>2024-05-01T06:00:00Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:atemp>9</gpxtpx:atemp><gpxtpx:hr>131</gpxtpx:hr><gpxtpx:cad>84</gpxtpx:cad><gpxtpx:speed>2.75</gpxtpx:speed></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="60.1702" lon="24.9402"><time>2024-05-01T09:00:05+03:00</time></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lon="24.9403" lat="60.1703"><time>2024-05-01T06:10:00.500</time><extensions><heartrate>140</heartrate></extensions></trkpt>
+    </trkseg>
+  </trk>
+  <trk>
+    <trkseg><trkpt lat="-33.85" lon="-151.2"><time>2024-05-02T06:00:00.250Z</time></trkpt></trkseg>
+  </trk>
+  <trk>
+    <name>A plan without times</name>
+    <type>cycling</type>
+    <trkseg><trkpt lat="60" lon="25"/></trkseg>
+  </trk>
+</gpx>

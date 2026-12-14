@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <Document>
+    <Placemark>
+      <name>A track</name>
+      <gx:Track>
+        <altitudeMode>clampToGround</altitudeMode>
+        <when>2023-07-01T10:00:00Z</when>
+        <when>2023-07-01T10:00:10Z</when>
+        <when/>
+        <when>2023-07-01T10:00:30Z</when>
+        <when>2023-07-01T10:00:40Z</when>
+        <gx:coord>24.9 60.1 0</gx:coord>
+        <gx:coord>24.9001 60.1001 5</gx:coord>
+        <gx:coord>24.9002 60.1002 0</gx:coord>
+        <gx:coord>24.9003 60.1003 0</gx:coord>
+      </gx:Track>
+    </Placemark>
+    <Placemark><gx:MultiTrack><gx:Track><when>2023-07-02T10:00:00Z</when><gx:coord>25 61 0</gx:coord></gx:Track></gx:MultiTrack></Placemark>
+    <Placemark><TimeStamp><when>2023-07-03T10:00:00+03:00</when></TimeStamp><Point><coordinates> 26.5,62.5,0 </coordinates></Point></Placemark>
+    <Placemark><Point><coordinates>26.6,62.6</coordinates></Point><TimeStamp><when>2023-07-03T07:05:00Z</when></TimeStamp></Placemark>
+    <Placemark><name>Without a time</name><Point><coordinates>1,2</coordinates></Point></Placemark>
+    <Placemark><TimeSpan><begin>2023-07-04T10:00:00Z</begin></TimeSpan><LineString><coordinates>1,2 3,4</coordinates></LineString></Placemark>
+  </Document>
+</kml>

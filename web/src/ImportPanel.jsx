@@ -13,31 +13,37 @@ const FAILURES = {
 
 function describe({ added, found, read, broken, alreadyImported }) {
     const skipped = broken > 0 ? ` ${plural(broken, "file was", "files were")} broken and skipped.` : "";
-    if (found > 0) {
-        return (added > 0 ? `Added ${plural(added, "point", "points")}.` : "Everything in these files was already here.") + skipped;
-    }
-    if (alreadyImported > 0) return `Everything in these files was already here.${skipped}`;
-    if (read > 0) return `These files have no activities with a route.${skipped}`;
+    if (added > 0) return `Added ${plural(added, "point", "points")}.${skipped}`;
+    if (found > 0 || alreadyImported > 0) return `Everything in these files was already here.${skipped}`;
+    if (read > 0) return `These files have no activities with both a route and times.${skipped}`;
     if (broken > 0) return "These files could not be read. They may be damaged.";
-    return "No activities found. Choose a Google Takeout zip with Fit activities, or .tcx files.";
+    return "No activities or location history found. Choose a Google Takeout zip, or .tcx, .gpx, .fit, .kml or .json files.";
 }
 
 // Lets the user pick files to import. onImported is called when there are new points.
-export default function ImportPanel({ onImported }) {
+// onShowLocationHistory is left out when the map already shows it instead of activities.
+export default function ImportPanel({ onImported, onShowLocationHistory }) {
     const [progress, setProgress] = useState(null);
     const [message, setMessage] = useState("");
+    const [hasNewHistory, setHasNewHistory] = useState(false);
     const controller = useRef(null);
     const input = useRef(null);
 
     useEffect(() => () => controller.current?.abort(), []);
 
+    const dismiss = () => {
+        setMessage("");
+        setHasNewHistory(false);
+    };
+
     const start = async (files) => {
         const { signal } = (controller.current = new AbortController());
-        setMessage("");
+        dismiss();
         setProgress({ stage: "reading", done: 0, points: 0 });
         try {
             const result = await importFiles({ files, onProgress: setProgress, signal });
             setMessage(describe(result));
+            setHasNewHistory(result.added > 0 && result.sources.includes("location_history"));
             if (result.added > 0) onImported();
         } catch (error) {
             if (signal.aborted) {
@@ -77,7 +83,23 @@ export default function ImportPanel({ onImported }) {
             ) : (
                 <>
                     <input ref={input} type="file" multiple hidden aria-label="Files to import" onChange={handleChange} />
-                    <button type="button" className="filter-link" onClick={() => input.current.click()}>Import files</button>
+                    {hasNewHistory && onShowLocationHistory ? (
+                        <button
+                            type="button"
+                            className="filter-link"
+                            onClick={() => {
+                                dismiss();
+                                onShowLocationHistory();
+                            }}
+                        >
+                            Show location history
+                        </button>
+                    ) : (
+                        <button type="button" className="filter-link" onClick={() => input.current.click()}>Import files</button>
+                    )}
+                    {message && (
+                        <button type="button" className="import-panel__dismiss" aria-label="Dismiss" onClick={dismiss}>×</button>
+                    )}
                 </>
             )}
         </div>

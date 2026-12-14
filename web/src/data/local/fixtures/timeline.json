@@ -1,0 +1,18 @@
+{
+  "semanticSegments": [
+    {
+      "startTime": "2024-08-01T10:00:00.000+03:00",
+      "endTime": "2024-08-01T12:00:00.000+03:00",
+      "timelinePath": [
+        { "point": "60.1700001°, 24.94°", "time": "2024-08-01T10:05:00.000+03:00" },
+        { "point": "-33.85°, -151.2°", "time": "2024-08-01T10:15:00.000+03:00" }
+      ]
+    },
+    { "startTime": "2024-08-01T10:00:00.000+03:00", "visit": { "topCandidate": { "placeLocation": { "latLng": "1°, 2°" } } } }
+  ],
+  "rawSignals": [
+    { "position": { "LatLng": "60.2°, 24.95°", "accuracyMeters": 100, "timestamp": "2024-08-02T10:05:00.000+03:00" } },
+    { "wifiScan": { "deliveryTime": "2024-08-02T10:05:00.000+03:00" } }
+  ],
+  "userLocationProfile": { "locations": [{ "frequentPlaces": [{ "placeLocation": "3°, 4°" }] }] }
+}

@@ -101,19 +101,20 @@ function readFiles(message, onProgress, signal) {
 // as they were. The error is a QuotaExceededError when there is too little space.
 // onProgress gets { stage: "reading" | "sorting" | "saving", done: 0 to 1, points }, and cancelling
 // has no effect once it is saving.
-// Returns { added, found, read, broken, unsupported, withoutPosition, alreadyImported }, where added
-// leaves out duplicates.
+// Returns { added, found, sources, read, broken, unsupported, withoutPosition, alreadyImported }, where
+// added leaves out duplicates and sources are those that points were found for.
 export async function importFiles({ files, onProgress, signal }) {
     const [knownKeys, space] = await Promise.all([ask("getKnownKeys", {}, { signal }), getSpace()]);
     // Where the space is not known, saving fails if there is too little.
     const maxBytes = space ? space.quota - space.usage : Infinity;
     const { datasets, files: filesRead, stats } = await readFiles({ files, knownKeys, maxBytes }, onProgress, signal);
     const found = Object.values(datasets).reduce((sum, { length }) => sum + length, 0);
-    if (filesRead.length === 0) return { added: 0, found, ...stats };
+    const sources = Object.keys(datasets);
+    if (filesRead.length === 0) return { added: 0, found, sources, ...stats };
 
     onProgress({ stage: "saving", done: 1, points: found });
     const { added } = await ask("add", { datasets, files: filesRead }, { transfer: Object.values(datasets).flatMap(buffersOf) });
     // Not waited for, as some browsers ask the user.
     if (added > 0) navigator.storage?.persist?.().catch(() => {});
-    return { added, found, ...stats };
+    return { added, found, sources, ...stats };
 }

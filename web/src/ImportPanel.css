@@ -1,4 +1,5 @@
 .import-panel {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -24,4 +25,53 @@
 
 .import-panel .filter-link {
     align-self: center;
+}
+
+/* In the corner, so that it does not move to a line of its own when the message is long. */
+.import-panel:has(.import-panel__dismiss) {
+    padding-right: 38px;
+}
+
+.import-panel__dismiss {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.import-panel__dismiss:hover {
+    color: #fff;
+}
+
+.import-panel__dismiss:focus-visible {
+    outline: 2px solid #7db4ff;
+    outline-offset: -4px;
+}
+
+@media (pointer: coarse) {
+    .import-panel {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .import-panel:has(.import-panel__dismiss) {
+        padding-right: 44px;
+    }
+
+    .import-panel__message {
+        padding: 8px 0;
+    }
+
+    .import-panel__dismiss {
+        width: 42px;
+        height: 42px;
+    }
 }

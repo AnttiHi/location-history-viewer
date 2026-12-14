@@ -48,7 +48,7 @@ The API returns all points unless `/locations` and `/locations/count` are given 
 
 ## Version that runs in the browser
 
-A version without Docker is being built. It reads Google Takeout zips and `.tcx` files in the browser and saves the points there, so they are still on the map at the next visit. To try it, install [Node.js](https://nodejs.org) 22 and run this in the "web" folder:
+A version without Docker is being built. It reads the same files as the Docker version, listed in [Supported files](#supported-files), and saves the points in the browser, so they are still on the map at the next visit. To try it, install [Node.js](https://nodejs.org) 22 and run this in the "web" folder:
 
 - `npm install`
 - `npm run start:browser`, then open http://localhost:5173 and press "Import files"

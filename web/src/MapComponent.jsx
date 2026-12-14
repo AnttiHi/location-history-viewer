@@ -550,7 +550,13 @@ export default function MapComponent() {
                 )}
                 {lockedActivity && <LockedHighlight activity={lockedActivity} onTurnOff={() => setLockedActivity(null)} />}
                 {/* The key clears its message after deleting, and cancels an import that is running. */}
-                {isLocal && <ImportPanel key={deleteCount} onImported={() => setImportCount((prev) => prev + 1)} />}
+                {isLocal && (
+                    <ImportPanel
+                        key={deleteCount}
+                        onImported={() => setImportCount((prev) => prev + 1)}
+                        onShowLocationHistory={settings.useLocationHistory ? undefined : () => updateSettings({ useLocationHistory: true })}
+                    />
+                )}
             </div>
             {deviceLocation && <LocateButton onClick={centreOnLocation} />}
             <SettingsMenu settings={settings} onChange={updateSettings}>

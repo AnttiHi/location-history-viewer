@@ -1,0 +1,14 @@
+{
+  "locations": [{
+    "latitudeE7": 601700001,
+    "longitudeE7": 249400002,
+    "accuracy": 20,
+    "activity": [{ "activity": [{ "type": "STILL", "confidence": 62 }], "timestamp": "2015-03-01T10:00:05Z" }],
+    "source": "WIFI, \"}]{[\\",
+    "timestamp": "2015-03-01T10:00:00.123Z"
+  }, {
+    "timestampMs": "1425204060000",
+    "latitudeE7": -338500000,
+    "longitudeE7": -1512000000
+  }, {
+  
