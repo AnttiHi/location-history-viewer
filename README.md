@@ -40,9 +40,9 @@ The map shows `activity` points by default. To show `location_history` points in
 
 ## Low performance mode
 
-To run on machines with a weak GPU or little RAM, the map loads at most 200,000 points by default. Larger histories are thinned evenly, so the whole time range stays visible with less detail. To load every point, open the settings icon and turn off "Low performance mode".
+To run on machines with a weak GPU or little RAM, the map draws at most 200,000 points by default. Larger histories are thinned evenly, so the whole time range stays visible with less detail. To draw every point, open the settings icon and turn off "Low performance mode".
 
-To see every point of a smaller area without turning the mode off, zoom in and press "Load full detail here". An area can have at most 200,000 points, and loading another area replaces the previous one.
+Zooming in shows every point of the visible area, once it has at most 200,000 of them.
 
 The API returns all points unless `/locations` and `/locations/count` are given a limit, such as `?max_points=200000`. Both also accept an area as `minLng`, `minLat`, `maxLng` and `maxLat`.
 

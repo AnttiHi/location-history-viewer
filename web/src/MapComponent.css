@@ -4,6 +4,19 @@
     width: 100%;
     height: 100vh;
     height: 100dvh;
+    isolation: isolate;
+}
+
+/* The points are drawn over the map, but not over its credits. DeckGL puts the whole map behind the points,
+   so that is undone, and only its canvas is put there. */
+.map-view .maplibregl-map {
+    z-index: auto !important;
+}
+
+.map-view .maplibregl-canvas-container {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
 }
 
 .map-button {

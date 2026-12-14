@@ -1,3 +1,4 @@
+import { createDrawings } from "../drawing";
 import { DEGREES, MAP_NAMES, mergeDatasets } from "./columns";
 
 // The map does not need the workout columns, so they are only in memory while importing.
@@ -28,10 +29,11 @@ function boundsOfLatest({ length, columns: { time, lat, lng, activity }, activit
     return bounds.map((value) => value / DEGREES);
 }
 
-// Answers the same questions as the API, from datasets in memory. Each is read from the storage
+// Answers the questions of the map from datasets in memory. Each is read from the storage
 // when it is first needed.
 export function createPointStore(storage) {
     const datasets = new Map(); // source -> promise of its dataset
+    const drawings = createDrawings();
 
     function datasetOf(source) {
         if (!datasets.has(source)) {
@@ -45,29 +47,50 @@ export function createPointStore(storage) {
         return datasets.get(source);
     }
 
-    // Calls visit with each row in the area, in time order, until it returns false.
-    function eachRow({ length, columns: { lat, lng } }, bounds, visit) {
-        const [minLng, minLat, maxLng, maxLat] = bounds ?? [-Infinity, -Infinity, Infinity, Infinity];
-        for (let row = 0; row < length; row++) {
-            const y = lat[row] / DEGREES;
-            const x = lng[row] / DEGREES;
-            if (y >= minLat && y <= maxLat && x >= minLng && x <= maxLng && visit(row) === false) return;
-        }
-    }
+    const isInside = ({ columns: { lat, lng } }, [minLng, minLat, maxLng, maxLat]) => (row) => {
+        const y = lat[row] / DEGREES;
+        const x = lng[row] / DEGREES;
+        return y >= minLat && y <= maxLat && x >= minLng && x <= maxLng;
+    };
 
-    // Keeping every step-th point leaves at most maxPoints, spread evenly over the whole history.
-    function countPoints(dataset, maxPoints, bounds) {
-        let total = 0;
-        if (bounds === null) total = dataset.length;
-        else eachRow(dataset, bounds, () => { total++; });
-        const step = maxPoints === null ? 1 : Math.max(1, Math.ceil(total / maxPoints));
-        return { count: Math.ceil(total / step), step };
+    // Keeps every step-th point, and all of those in the area.
+    function selectRows(dataset, step, area) {
+        const isDetailed = area ? isInside(dataset, area) : () => false;
+        const rows = [];
+        const detailed = [];
+        for (let row = 0; row < dataset.length; row++) {
+            const inArea = isDetailed(row);
+            if (!inArea && row % step !== 0) continue;
+            rows.push(row);
+            detailed.push(inArea ? 1 : 0);
+        }
+        return { rows: Uint32Array.from(rows), detailed: Uint8Array.from(detailed) };
     }
 
     return {
-        async getCount({ source, maxPoints = null, bounds = null }) {
-            return countPoints(await datasetOf(source), maxPoints, bounds);
+        // What the map draws, see drawing.js. With a limit, points are left out evenly over the whole history to
+        // have at most maxPoints, except in the area, where all are kept.
+        async getDrawing({ source, maxPoints = null, area = null }) {
+            const dataset = await datasetOf(source);
+            const step = maxPoints === null ? 1 : Math.max(1, Math.ceil(dataset.length / maxPoints));
+            return drawings.add({ dataset, step, ...(step > 1 && selectRows(dataset, step, area)) });
         },
+
+        // The first of the areas that has at most maxPoints, or null.
+        async findArea({ source, areas, maxPoints }) {
+            const dataset = await datasetOf(source);
+            return areas.find((area) => {
+                const isInArea = isInside(dataset, area);
+                let count = 0;
+                for (let row = 0; row < dataset.length && count <= maxPoints; row++) if (isInArea(row)) count++;
+                return count <= maxPoints;
+            }) ?? null;
+        },
+
+        getLines: drawings.getLines,
+        findPoint: drawings.findPoint,
+        getActivity: drawings.getActivity,
+        forgetOlder: drawings.forgetOlder,
 
         async getDateRange({ source }) {
             const { length, columns: { time } } = await datasetOf(source);
@@ -88,30 +111,6 @@ export function createPointStore(storage) {
                 .sort((a, b) => b.count - a.count || (a.type < b.type ? -1 : 1));
         },
 
-        async getPoints({ source, maxPoints = null, bounds = null, page, limit }) {
-            const dataset = await datasetOf(source);
-            const { columns: { time, lat, lng, activity }, activities } = dataset;
-            const { step } = maxPoints === null ? { step: 1 } : countPoints(dataset, maxPoints, bounds);
-            const first = (page - 1) * limit * step;
-            const points = [];
-            let position = 0;
-            eachRow(dataset, bounds, (row) => {
-                if (position >= first && (position - first) % step === 0) {
-                    const { id, type } = activities[activity[row]];
-                    points.push({
-                        id: row,
-                        geojson: { type: "Point", coordinates: [lat[row] / DEGREES, lng[row] / DEGREES] },
-                        timestamp: new Date(time[row]).toISOString(),
-                        type,
-                        activity_id: id,
-                    });
-                }
-                position++;
-                return points.length < limit;
-            });
-            return points;
-        },
-
         // What to show first, as { source, bounds }, or null when there is no data. It is the preferred source
         // unless only the other one has points.
         async getStart({ preferredSource }) {
@@ -127,7 +126,10 @@ export function createPointStore(storage) {
             for (const source of SOURCES) datasets.delete(source);
             for (const source in imported) datasets.set(source, Promise.resolve(withoutWorkout(imported[source])));
         },
-        closePreview: () => datasets.clear(),
+        closePreview() {
+            datasets.clear();
+            drawings.clear();
+        },
 
         // Saves imported datasets together with the ones that are there, and returns how many points were new.
         // If that fails, what was there stays as it was.
@@ -158,6 +160,7 @@ export function createPointStore(storage) {
         async deleteAll() {
             await storage.clear();
             datasets.clear();
+            drawings.clear();
         },
     };
 }

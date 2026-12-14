@@ -46,8 +46,13 @@ const query = (method) => ({ signal, ...args }) => ask(method, args, { signal })
 
 export const getDateRange = query("getDateRange");
 export const getTypes = query("getTypes");
-export const getCount = query("getCount");
-export const getPoints = query("getPoints");
+// Local data is loaded at once, so there is no progress to tell of.
+export const getDrawing = ({ source, maxPoints, area, signal }) => ask("getDrawing", { source, maxPoints, area }, { signal });
+export const findArea = query("findArea");
+export const getLines = query("getLines");
+export const findPoint = query("findPoint");
+export const getActivity = query("getActivity");
+export const forgetOlder = query("forgetOlder");
 
 // What the map should show first: { source, bounds }, or null when there is no data.
 export const getStart = query("getStart");

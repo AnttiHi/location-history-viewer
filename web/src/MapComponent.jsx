@@ -5,7 +5,6 @@ import {HeatmapLayer} from "@deck.gl/aggregation-layers";
 import { Map as BackgroundMap } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./MapComponent.css";
-import AreaDetail from "./AreaDetail";
 import LayerControls from './LayerControls';
 import { ActivityMenu, DateMenu } from "./FilterControls";
 import ImportPanel from "./ImportPanel";
@@ -13,19 +12,19 @@ import HoverTooltip from "./HoverTooltip";
 import LoadingDialog from "./LoadingDialog";
 import LocateButton from "./LocateButton";
 import LockedHighlight from "./LockedHighlight";
+import PointLayer from "./PointLayer";
 import SettingsMenu from "./SettingsMenu";
 import StoredData from "./StoredData";
 import { DEFAULT_MAP_STYLE, MAP_STYLES, toMapStyle } from "./mapStyles";
 import useDeviceLocation from "./useDeviceLocation";
+import useDrawing from "./useDrawing";
+import useHover from "./useHover";
 import usePersistentState from "./usePersistentState";
-import { getCount, getDateRange, getPoints, getTypes, isLocal } from "./data";
-import { mergeAreaDetail } from "./utils/functions/areaDetail";
+import { getActivity, getDateRange, getLines, getTypes, isLocal } from "./data";
 import { defaultActivityColor, hexToRgb } from "./utils/functions/color";
 import { dateRangeToTimes, toLocalDate } from "./utils/functions/dates";
-import { createHoverIndex } from "./utils/functions/hoverIndex";
-import { getBearing } from "./utils/functions/getBearing";
 import { fitBounds } from "./utils/functions/fitBounds";
-import { hslToRgb } from "./utils/functions/hslToRgb";
+import { colorPoints, weighPoints } from "./utils/functions/pointArrays";
 
 const DEFAULT_LAYERS = {
     map: { visible: true, opacity: 100, style: DEFAULT_MAP_STYLE },
@@ -35,41 +34,26 @@ const DEFAULT_LAYERS = {
 };
 const DEFAULT_OPEN_MENUS = { dates: true };
 const DEFAULT_SETTINGS = { useLocationHistory: false, highlightOnHover: false, lowPerformance: true };
-const INITIAL_LOAD_PROGRESS = { loaded: 0, total: null, status: "loading" };
 // Most points loaded in low performance mode.
 const LOW_PERFORMANCE_MAX_POINTS = 200000;
-// Most points loaded on top of those when asking for full detail of an area.
-const AREA_MAX_POINTS = 200000;
-const AREA_IDLE = { status: "idle", count: null };
-const HOVER_RADIUS_PIXELS = 10;
 const HIGHLIGHT_COLOR = [255, 255, 255];
 const LOCATION_COLOR = [59, 130, 246];
 // Centring on the location zooms in to at least this, but never out.
 const LOCATION_MIN_ZOOM = 14;
 const DEFAULT_VIEW = { longitude: 25.5, latitude: 65, zoom: 10 };
 const START_MAX_ZOOM = 16;
-const MAX_DISTANCE = 0.0005;
 const DEFAULT_DATE_RANGE = { from: "", to: "" };
 const NO_ENTRIES = {};
 const NO_ACTIVITIES = [];
 
-const activityOf = (point) => point.type || "Other";
+// The filtered out points are still in the data, as that is faster to change than which points there are.
+const toPointData = ({ length, positions }, attributes) => ({
+    length,
+    attributes: { getPosition: positions, ...attributes },
+});
 
-function createPointParser() {
-    // Points of an activity share one id string, instead of millions of parsed copies.
-    const sharedIds = new Map();
-    const shareId = (id) => {
-        if (!sharedIds.has(id)) sharedIds.set(id, id);
-        return sharedIds.get(id);
-    };
-
-    return (d) => ({
-        ...d,
-        activity_id: shareId(d.activity_id),
-        time: new Date(d.timestamp).getTime(),
-        message: new Date(d.timestamp).toLocaleString()
-    });
-}
+// The credits are on top of the points, so those under them cannot be pointed at.
+const isOnCredits = (event) => Boolean(event?.srcEvent?.target?.closest?.(".maplibregl-ctrl"));
 
 // Leaves room for the buttons, and for the panel beside the map where the screen is large enough to show it.
 function startView({ bounds }) {
@@ -102,7 +86,6 @@ export default function MapComponent({ start = null, importResult = null, isExam
     const [activities, setActivities] = useState(null);
 
     const dateFilter = useMemo(() => dateRangeToTimes(dateRange), [dateRange]);
-    const hiddenSet = useMemo(() => new Set(hiddenActivities), [hiddenActivities]);
 
     // Only the changed fields are passed, since a delayed date commit can hold an old range.
     const updateDateRange = useCallback((changes) => {
@@ -126,13 +109,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
     useEffect(() => {
         if (mapInstance) mapInstance.getCanvas().style.opacity = mapOpacity / 100;
     }, [mapInstance, mapOpacity]);
-    const [data, setData] = useState({ geoData: [], roadsData: [], step: 1 });
-    // The area loaded in full detail, as { bounds, points }, and how loading one is going.
-    const [area, setArea] = useState(null);
-    const [areaLoad, setAreaLoad] = useState(AREA_IDLE);
-    const areaController = useRef(null);
     const deckRef = useRef(null);
-    const [loadProgress, setLoadProgress] = useState(INITIAL_LOAD_PROGRESS);
     // Changes when files have been imported, to load the points again.
     const [importCount, setImportCount] = useState(0);
 
@@ -143,328 +120,166 @@ export default function MapComponent({ start = null, importResult = null, isExam
     }));
 
     useEffect(() => {
-        // Switching source or performance mode cancels a load still running for the old one.
         const controller = new AbortController();
         const { signal } = controller;
-
-        let allGeoData = [];
-        let currentPage = 1;
-        const parsePoint = createPointParser();
-        const pageSize = 500000;
-
-        setData((prev) => ({ ...prev, geoData: [], step: 1 }));
-        setArea(null);
-        setAreaLoad(AREA_IDLE);
-        setLoadProgress(INITIAL_LOAD_PROGRESS);
-        setDateLimits({ min: "", max: "" });
-        setActivities(null);
-
-        const fetchTimestamps = async () => {
-            const timestampData = await getDateRange({ source: dataSource, signal });
-
-            if (!timestampData?.first_timestamp || !timestampData?.last_timestamp) return;
-
-            setDateLimits({
-                min: toLocalDate(timestampData.first_timestamp),
-                max: toLocalDate(timestampData.last_timestamp),
-            });
-        };
-
-        const fetchActivities = async () => {
-            setActivities(await getTypes({ source: dataSource, signal }));
-        };
-
-        const fetchTotal = async () => {
-            const { count, step } = await getCount({ source: dataSource, maxPoints, signal });
-
-            setData((prev) => ({ ...prev, step }));
-            setLoadProgress((prev) => ({ ...prev, total: count }));
-        };
-
-        const fetchPage = async (page) => {
-            const pageData = await getPoints({ source: dataSource, maxPoints, page, limit: pageSize, signal });
-
-            const enrichedData = pageData.map(parsePoint);
-
-            allGeoData = [...allGeoData, ...enrichedData];
-
-            setData((prev) => ({ ...prev, geoData: [...allGeoData] }));
-            const finished = pageData.length < pageSize;
-            setLoadProgress((prev) => ({
-                ...prev,
-                loaded: allGeoData.length,
-                status: finished ? "done" : "loading",
-            }));
-            if (!finished) await fetchPage(page + 1);
-        };
         const ignoreCancelled = (handler) => (err) => {
             if (!signal.aborted) handler(err);
         };
 
-        fetchTimestamps().catch(ignoreCancelled((err) => console.warn(err)));
-        fetchActivities().catch(ignoreCancelled((err) => {
+        setDateLimits({ min: "", max: "" });
+        setActivities(null);
+        getDateRange({ source: dataSource, signal }).then((range) => {
+            if (!range?.first_timestamp || !range?.last_timestamp) return;
+            setDateLimits({ min: toLocalDate(range.first_timestamp), max: toLocalDate(range.last_timestamp) });
+        }).catch(ignoreCancelled((err) => console.warn(err)));
+        getTypes({ source: dataSource, signal }).then(setActivities).catch(ignoreCancelled((err) => {
             console.warn(err);
             setActivities([]);
         }));
-        // The total only completes the dialog, so the points still load without it.
-        fetchTotal().catch(ignoreCancelled((err) => console.warn(err)));
-        fetchPage(currentPage).catch(ignoreCancelled((err) => {
-            console.error(err);
-            setLoadProgress((prev) => ({ ...prev, status: "failed" }));
-        }));
+        return () => controller.abort();
+    }, [dataSource, importCount]);
 
-        return () => {
-            controller.abort();
-            areaController.current?.abort();
-        };
-    }, [dataSource, maxPoints, importCount]);
-
-    const loadVisibleArea = useCallback(async () => {
-        const bounds = deckRef.current?.deck?.getViewports()[0]?.getBounds();
-        if (!bounds) return;
-
-        areaController.current?.abort();
-        const controller = new AbortController();
-        areaController.current = controller;
-
-        const selection = { source: dataSource, bounds, signal: controller.signal };
-        setAreaLoad({ status: "loading", count: null });
-
-        try {
-            const { count } = await getCount(selection);
-            if (count > AREA_MAX_POINTS) {
-                setAreaLoad({ status: "tooMany", count });
-                return;
-            }
-
-            const areaData = await getPoints({ ...selection, page: 1, limit: AREA_MAX_POINTS });
-            const parsePoint = createPointParser();
-            // Only one area is kept, so loading more of them does not add up.
-            setArea({ bounds, points: areaData.map((d) => ({ ...parsePoint(d), detailed: true })) });
-            setAreaLoad(AREA_IDLE);
-        } catch (err) {
-            if (controller.signal.aborted) return;
-            console.error(err);
-            setAreaLoad({ status: "failed", count: null });
-        }
-    }, [dataSource]);
-
-    const clearArea = useCallback(() => {
-        setArea(null);
-        setAreaLoad(AREA_IDLE);
-    }, []);
-
-    const points = useMemo(() => mergeAreaDetail(data.geoData, area), [data.geoData, area]);
-
-    const dotSize = Math.max(layers.points.size, (layers.points.size * 10000) / Math.pow(2, viewState.zoom));
-    const MAX_TIME = 1000000;
-    const remapValue = (value, minInput, maxInput, minOutput, maxOutput) => {
-        const clampedValue = Math.max(minInput, Math.min(maxInput, value));
-
-        const logMin = Math.log(minInput);
-        const logMax = Math.log(maxInput);
-        const logValue = Math.log(clampedValue);
-
-        return maxOutput - ((logValue - logMin) / (logMax - logMin)) * (maxOutput - minOutput);
-    };
-
-    // A layer that is off is left out of the deck entirely, so it costs no drawing or aggregation.
-    const linesVisible = layers.lines.visible;
-    // With only every step-th point loaded, neighbouring points are that much further apart.
-    const maxSegmentLength = MAX_DISTANCE * data.step;
-    const lines = useMemo(() => {
-        if (!linesVisible || points.length < 2) return [];
-
-        const lineSegments = [];
-
-        for (let i = 0; i < points.length - 1; i++) {
-            const current = points[i];
-            const next = points[i + 1];
-            if (hiddenSet.has(activityOf(current)) || hiddenSet.has(activityOf(next))) continue;
-            const thinned = maxSegmentLength > MAX_DISTANCE && !(current.detailed && next.detailed);
-            // The longer reach would otherwise join separate activities.
-            if (thinned && current.activity_id !== next.activity_id) continue;
-
-            const p1 = current.geojson.coordinates;
-            const p2 = next.geojson.coordinates;
-
-            const dist = Math.sqrt(Math.pow(p2[0] - p1[0], 2) + Math.pow(p2[1] - p1[1], 2));
-            const timeDifference = next.time - current.time;
-
-            if (
-                timeDifference > 0 &&
-                timeDifference < MAX_TIME &&
-                dist < (thinned ? maxSegmentLength : MAX_DISTANCE) &&
-                current.time >= dateFilter[0] &&
-                current.time <= dateFilter[1]
-            ) {
-                lineSegments.push({
-                    sourcePosition: [p1[1], p1[0]],
-                    targetPosition: [p2[1], p2[0]],
-                    bearing: getBearing([p1[1], p1[0]], [p2[1], p2[0]]),
-                    dist,
-                    timeDifference,
-                    source: current,
-                    target: next,
-                });
-            }
-        }
-
-        return lineSegments;
-    }, [points, dateFilter, hiddenSet, linesVisible, maxSegmentLength]);
-
-    const { opacity: lineOpacity, width: lineWidth } = layers.lines;
-    const lineLayer = useMemo(() => {
-        if (!linesVisible) return null;
-
-        return new LineLayer({
-            id: "line-layer",
-            data: lines,
-            getSourcePosition: (d) => d.sourcePosition,
-            getTargetPosition: (d) => d.targetPosition,
-            getColor: (d) => {
-                const degrees = d.bearing;
-                const hue = degrees % 360;
-                return hslToRgb(hue, 40, 50);
-            },
-            opacity: lineOpacity / 100,
-            getWidth: (d) => remapValue(d.dist, 0.001, 0.1, 10, lineWidth),
-            updateTriggers: {
-                getWidth: lineWidth,
-            },
-        });
-    }, [lines, lineWidth, lineOpacity, linesVisible]);
+    const getBounds = useCallback(() => deckRef.current?.deck?.getViewports()[0]?.getBounds(), []);
+    const { drawing, progress } = useDrawing({ source: dataSource, maxPoints, version: importCount, viewState, getBounds });
+    const drawingId = drawing?.id;
+    const positions = useMemo(() => drawing && { value: drawing.positions, size: 3 }, [drawing]);
 
     const pointsVisible = layers.points.visible;
+    const linesVisible = layers.lines.visible;
     const heatmapVisible = layers.heatmap.visible;
-    const pointsNeeded = pointsVisible || heatmapVisible;
-    const filteredPoints = useMemo(() => {
-        if (!pointsNeeded) return [];
+    const filter = useMemo(() => ({
+        times: dateFilter, hiddenTypes: hiddenActivities, points: pointsVisible, lines: linesVisible,
+    }), [dateFilter, hiddenActivities, pointsVisible, linesVisible]);
 
-        return points.filter(d =>
-            d.time >= dateFilter[0] && d.time <= dateFilter[1] && !hiddenSet.has(activityOf(d))
-        );
-    }, [points, dateFilter, hiddenSet, pointsNeeded]);
+    const dotSize = Math.max(layers.points.size, (layers.points.size * 10000) / Math.pow(2, viewState.zoom));
+
+    // A layer that is off is left out of the deck entirely, so it costs no drawing or aggregation.
+    const [lineData, setLineData] = useState(null);
+    useEffect(() => {
+        if (!linesVisible || !drawing || drawing.length < 2) {
+            setLineData(null);
+            return undefined;
+        }
+
+        // The old lines stay until the new ones are ready.
+        const controller = new AbortController();
+        const { signal } = controller;
+        const lineFilter = { times: dateFilter, hiddenTypes: hiddenActivities };
+        getLines({ id: drawing.id, filter: lineFilter, signal }).then((lines) => {
+            if (signal.aborted || !lines) return;
+            setLineData({
+                length: drawing.length - 1,
+                attributes: {
+                    // Each line goes from one point to the next, so both ends are in the same array.
+                    getSourcePosition: { value: drawing.positions, size: 3 },
+                    getTargetPosition: { value: drawing.positions.subarray(3), size: 3 },
+                    getColor: { value: lines.colors, size: 4, normalized: true },
+                    getWidth: { value: lines.widths, size: 1 },
+                },
+            });
+        }).catch((err) => {
+            if (!signal.aborted) console.error(err);
+        });
+        return () => controller.abort();
+    }, [drawing, dateFilter, hiddenActivities, linesVisible]);
+
+    const { opacity: lineOpacity, width: lineWidth } = layers.lines;
+    const lineLayer = useMemo(() => lineData && new LineLayer({
+        id: "line-layer",
+        data: lineData,
+        widthScale: lineWidth,
+        opacity: lineOpacity / 100,
+    }), [lineData, lineWidth, lineOpacity]);
 
     const pointOpacity = layers.points.opacity;
-    const scatterLayer = useMemo(() => {
-        if (!pointsVisible) return null;
+    const pointData = useMemo(() => {
+        if (!pointsVisible || !drawing?.length) return null;
 
-        const rgbByType = {};
-        const rgbOf = (type) => {
-            if (!rgbByType[type]) rgbByType[type] = hexToRgb(activityColors[type] || defaultActivityColor(type));
-            return rgbByType[type];
-        };
-
-        return new ScatterplotLayer({
-            id: "scatterplot-layer",
-            data: filteredPoints,
-            getPosition: (d) => [d.geojson.coordinates[1], d.geojson.coordinates[0]],
-            getRadius: dotSize,
-            getFillColor: (d) => rgbOf(activityOf(d)),
-            opacity: pointOpacity / 100,
-            updateTriggers: {
-                getFillColor: activityColors,
-            },
-        });
-    }, [filteredPoints, dotSize, pointOpacity, pointsVisible, activityColors]);
+        const rgbOf = (type) => hexToRgb(activityColors[type] || defaultActivityColor(type));
+        const colors = colorPoints(drawing, { times: dateFilter, hiddenTypes: hiddenActivities }, rgbOf);
+        return toPointData({ length: drawing.length, positions }, { getFillColor: { value: colors, size: 4, normalized: true } });
+    }, [drawing, positions, dateFilter, hiddenActivities, pointsVisible, activityColors]);
+    const scatterLayer = useMemo(() => pointData && new PointLayer({
+        id: "scatterplot-layer",
+        data: pointData,
+        getRadius: dotSize,
+        opacity: pointOpacity / 100,
+    }), [pointData, dotSize, pointOpacity]);
 
     const { opacity: heatmapOpacity, radius: radiusPixels, intensity, threshold } = layers.heatmap;
-    const thinnedWeight = data.step;
-    const heatLayer = useMemo(() => {
-        if (!heatmapVisible) return null;
+    const heatmapData = useMemo(() => {
+        if (!heatmapVisible || !drawing?.length) return null;
 
-        return new HeatmapLayer({
-            id: "heatmap-layer",
-            data: filteredPoints,
-            getPosition: (d) => [d.geojson.coordinates[1], d.geojson.coordinates[0]],
-            // A thinned point stands for all those left out, so a detailed area does not look busier.
-            getWeight: (d) => (d.detailed ? 1 : thinnedWeight),
-            updateTriggers: { getWeight: thinnedWeight },
-            radiusPixels,
-            intensity,
-            threshold,
-            opacity: heatmapOpacity / 100,
-        })
-    }, [filteredPoints, radiusPixels, intensity, threshold, heatmapOpacity, heatmapVisible, thinnedWeight]);
+        const weights = weighPoints(drawing, { times: dateFilter, hiddenTypes: hiddenActivities });
+        return toPointData({ length: drawing.length, positions }, { getWeight: { value: weights, size: 1 } });
+    }, [drawing, positions, dateFilter, hiddenActivities, heatmapVisible]);
+    const heatLayer = useMemo(() => heatmapData && new HeatmapLayer({
+        id: "heatmap-layer",
+        data: heatmapData,
+        radiusPixels,
+        intensity,
+        threshold,
+        opacity: heatmapOpacity / 100,
+    }), [heatmapData, radiusPixels, intensity, threshold, heatmapOpacity]);
 
     // Only what is drawn as points or lines can be hovered, so the heatmap has no tooltip.
-    const hoverPoints = pointsVisible ? filteredPoints : NO_ACTIVITIES;
-    const [hover, setHover] = useState(null);
-    const hoverIndex = useRef({ points: null, segments: null, index: null });
+    const { hover, handleHover, clearHover, findAt } = useHover({ drawingId, filter });
 
-    useEffect(() => setHover(null), [hoverPoints, lines]);
+    const handleClick = useCallback(async (info, event) => {
+        if (isOnCredits(event)) return;
 
-    // Built on first use after the data changes, as loading changes it repeatedly.
-    const getHoverIndex = useCallback(() => {
-        if (hoverIndex.current.points !== hoverPoints || hoverIndex.current.segments !== lines) {
-            hoverIndex.current = {
-                points: hoverPoints,
-                segments: lines,
-                index: createHoverIndex(hoverPoints, lines, maxSegmentLength),
-            };
-        }
-        return hoverIndex.current.index;
-    }, [hoverPoints, lines, maxSegmentLength]);
-
-    const pointUnderCursor = useCallback(({ x, y, viewport }) => {
-        if (!viewport || x < 0 || y < 0) return null;
-
-        const [lng, lat] = viewport.unproject([x, y]);
-        return getHoverIndex().find(lng, lat, viewport.zoom, HOVER_RADIUS_PIXELS);
-    }, [getHoverIndex]);
-
-    const handleHover = useCallback((info) => {
-        const point = pointUnderCursor(info);
-        setHover(point ? { point, x: info.x, y: info.y, width: info.viewport.width, height: info.viewport.height } : null);
-    }, [pointUnderCursor]);
-
-    const handleClick = useCallback((info) => {
-        const point = pointUnderCursor(info);
-        if (!point?.activity_id) return;
+        const point = await findAt(info).catch((err) => console.warn(err));
+        if (!point?.activityId) return;
 
         setLockedActivity((prev) => (
-            prev?.id === point.activity_id
-                ? null
-                : { id: point.activity_id, type: activityOf(point), time: point.time }
+            prev?.id === point.activityId ? null : { id: point.activityId, type: point.type, time: point.time }
         ));
-    }, [pointUnderCursor, setLockedActivity]);
+    }, [findAt, setLockedActivity]);
 
     // The highlight is drawn on top as its own small layers, so the full layers are left
     // alone and moving between activities only costs drawing a few hundred extra points.
-    const hoveredActivity = settings.highlightOnHover ? hover?.point.activity_id || null : null;
+    const hoveredActivity = settings.highlightOnHover ? hover?.point.activityId || null : null;
     const highlightedId = lockedActivity?.id || hoveredActivity;
-    const stillLoading = loadProgress.status === "loading";
-    const highlighted = useMemo(() => {
-        // A lock restored from an earlier visit waits for loading, to not rebuild the index per page.
-        if (!highlightedId || (stillLoading && !hoveredActivity)) return null;
-        return getHoverIndex().activity(highlightedId);
-    }, [highlightedId, hoveredActivity, stillLoading, getHoverIndex]);
+    const [highlighted, setHighlighted] = useState(null);
+    useEffect(() => {
+        if (!highlightedId || drawingId === undefined) {
+            setHighlighted(null);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        const { signal } = controller;
+        getActivity({ id: drawingId, activityId: highlightedId, filter, signal }).then((activity) => {
+            if (!signal.aborted && activity) setHighlighted(activity);
+        }).catch((err) => {
+            if (!signal.aborted) console.error(err);
+        });
+        return () => controller.abort();
+    }, [highlightedId, drawingId, filter]);
 
     const highlightLayers = useMemo(() => {
         if (!highlighted) return [];
 
+        const { points, sources, targets } = highlighted;
         // Points get the same pixel width as the lines, so a highlighted path looks even.
         const highlightWidth = lineWidth + 2;
 
         return [
-            new LineLayer({
+            sources.length > 0 && new LineLayer({
                 id: "highlight-line-layer",
-                data: highlighted.segments,
-                getSourcePosition: (d) => d.sourcePosition,
-                getTargetPosition: (d) => d.targetPosition,
+                data: {
+                    length: sources.length / 3,
+                    attributes: { getSourcePosition: { value: sources, size: 3 }, getTargetPosition: { value: targets, size: 3 } },
+                },
                 getColor: HIGHLIGHT_COLOR,
                 getWidth: highlightWidth,
-                updateTriggers: { getWidth: highlightWidth },
             }),
-            new ScatterplotLayer({
+            points.length > 0 && new ScatterplotLayer({
                 id: "highlight-point-layer",
-                data: highlighted.points,
-                getPosition: (d) => [d.geojson.coordinates[1], d.geojson.coordinates[0]],
+                data: { length: points.length / 3, attributes: { getPosition: { value: points, size: 3 } } },
                 getRadius: highlightWidth / 2,
                 radiusUnits: "pixels",
                 getFillColor: HIGHLIGHT_COLOR,
-                updateTriggers: { getRadius: highlightWidth },
             }),
         ];
     }, [highlighted, lineWidth]);
@@ -500,10 +315,8 @@ export default function MapComponent({ start = null, importResult = null, isExam
     }, [deviceLocation]);
 
     const moveView = (nextViewState) => {
-        setHover(null);
+        clearHover();
         setViewState(nextViewState);
-        // The count was for the area before moving.
-        setAreaLoad((prev) => (prev.status === "tooMany" ? AREA_IDLE : prev));
     };
     const centreOnLocation = () => moveView((prev) => ({
         ...prev,
@@ -520,7 +333,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
                 controller={true}
                 layers={[lineLayer, scatterLayer, heatLayer, ...highlightLayers, ...locationLayers]}
                 onViewStateChange={({ viewState }) => moveView(viewState)}
-                onHover={handleHover}
+                onHover={(info, event) => (isOnCredits(event) ? clearHover() : handleHover(info))}
                 onClick={handleClick}
                 getCursor={({ isDragging }) => {
                     if (isDragging) return "grabbing";
@@ -535,25 +348,15 @@ export default function MapComponent({ start = null, importResult = null, isExam
                     />
                 )}
             </DeckGL>
-            {loadProgress.status !== "done" && (
+            {progress.status !== "done" && (
                 <LoadingDialog
-                    loaded={loadProgress.loaded}
-                    total={loadProgress.total}
-                    failed={loadProgress.status === "failed"}
+                    loaded={progress.loaded}
+                    total={progress.total}
+                    failed={progress.status === "failed"}
                 />
             )}
             {hover && <HoverTooltip {...hover} colors={activityColors} />}
             <div className="map-status">
-                {data.step > 1 && loadProgress.status === "done" && (
-                    <AreaDetail
-                        status={areaLoad.status}
-                        count={areaLoad.count}
-                        maxPoints={AREA_MAX_POINTS}
-                        loadedCount={area ? area.points.length : null}
-                        onLoad={loadVisibleArea}
-                        onClear={clearArea}
-                    />
-                )}
                 {lockedActivity && <LockedHighlight activity={lockedActivity} onTurnOff={() => setLockedActivity(null)} />}
                 {isExample && (
                     <div className="import-panel">

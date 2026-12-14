@@ -45,7 +45,7 @@ export default function SettingsMenu({ settings, onChange, children }) {
                         <div>
                             <div>Low performance mode</div>
                             <div className="settings__hint">
-                                {settings.lowPerformance ? "Showing a limited number of points" : "Showing all points"}
+                                {settings.lowPerformance ? "Showing all points only when zoomed in" : "Showing all points"}
                             </div>
                         </div>
                         <Switch

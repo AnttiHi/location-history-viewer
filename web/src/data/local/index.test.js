@@ -31,11 +31,11 @@ const stats = { read: 1, broken: 0, unsupported: 0, withoutPosition: 0, alreadyI
 test('each answer goes to its own question, in any order', async () => {
     const { signal } = new AbortController();
     const types = local.getTypes({ source: 'activity', signal });
-    const count = local.getCount({ source: 'activity', maxPoints: 5, signal });
+    const count = local.getDrawing({ source: 'activity', maxPoints: 5, signal });
     const [worker] = workers;
 
     expect(workers).toHaveLength(1);
-    expect(worker.sent[1]).toMatchObject({ method: 'getCount', args: { source: 'activity', maxPoints: 5 } });
+    expect(worker.sent[1]).toMatchObject({ method: 'getDrawing', args: { source: 'activity', maxPoints: 5 } });
     worker.answer({ id: worker.sent[1].id, result: 'count' });
     worker.answer({ id: worker.sent[0].id, result: 'types' });
 
@@ -57,7 +57,7 @@ test('rejects when cancelled, and ignores the late answer', async () => {
 test('rejects when the worker fails', async () => {
     const { signal } = new AbortController();
     const types = local.getTypes({ source: 'activity', signal });
-    const count = local.getCount({ source: 'activity', signal });
+    const count = local.getDrawing({ source: 'activity', signal });
     workers[0].answer({ id: workers[0].sent[0].id, error: { name: 'VersionError', message: 'no such thing' } });
     workers[0].onerror({ message: 'stopped' });
 

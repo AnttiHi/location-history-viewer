@@ -28,7 +28,7 @@ export default function HoverTooltip({ point, x, y, width, height, colors }) {
                 />
                 {type.replace(/_/g, " ")}
             </div>
-            <div className="hover-tooltip__time">{point.message}</div>
+            <div className="hover-tooltip__time">{new Date(point.time).toLocaleString()}</div>
         </div>
     );
 }

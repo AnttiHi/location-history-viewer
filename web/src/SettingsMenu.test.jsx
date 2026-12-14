@@ -46,7 +46,7 @@ test('the low performance toggle turns the point limit off', () => {
 
     const toggle = screen.getByRole('switch', { name: 'Low performance mode' });
     expect(toggle).toBeChecked();
-    expect(screen.getByText('Showing a limited number of points')).toBeInTheDocument();
+    expect(screen.getByText('Showing all points only when zoomed in')).toBeInTheDocument();
     userEvent.click(toggle);
 
     expect(onChange).toHaveBeenCalledWith({ lowPerformance: false });

@@ -7,10 +7,10 @@ test('shows loaded points out of the total', () => {
     expect(screen.getByRole('status')).toHaveTextContent("5 / 30");
 });
 
-test('still shows the loaded points when the total is unknown', () => {
-    render(<LoadingDialog loaded={500} total={null} failed={false} />);
+test('shows no numbers when the total is unknown', () => {
+    render(<LoadingDialog loaded={0} total={null} failed={false} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('500 / ?');
+    expect(screen.getByRole('status')).toHaveTextContent(/^Loading points$/);
 });
 
 test('says so when loading failed', () => {
