@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
+  <Activities>
+    <Activity Sport="Walking">
+      <Id>a</Id>
+      <Lap StartTime="2024-05-01T10:00:00Z">
+        <TotalTimeSeconds>1</TotalTimeSeconds><DistanceMeters>1</DistanceMeters><Calories>1</Calories>
+        <Track>
+          <Trackpoint><DistanceMeters>0</DistanceMeters><Time>yesterday</Time><Position><LatitudeDegrees>60.1</LatitudeDegrees><LongitudeDegrees>24.9</LongitudeDegrees></Position></Trackpoint>
+        </Track>
+      </Lap>
+    </Activity>
+  </Activities>
+</TrainingCenterDatabase>

@@ -58,6 +58,13 @@
     pointer-events: auto;
 }
 
+/* The credits of the map take two lines on narrow screens, and have to stay visible. */
+@media (max-width: 640px) {
+    .map-status {
+        bottom: 62px;
+    }
+}
+
 /* Beside the open side panel of LayerControls, which is 280px wide and 10px from the edge. */
 @media (max-height: 500px) and (orientation: landscape), (max-width: 640px) and (orientation: landscape) {
     .map-view:has(.layer-controls--shown) .map-status {

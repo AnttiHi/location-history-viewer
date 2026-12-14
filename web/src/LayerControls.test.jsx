@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import LayerControls from './LayerControls';
 
 const layers = {
-    map: { visible: true, opacity: 100, style: 'mapbox://styles/mapbox/dark-v11' },
+    map: { visible: true, opacity: 100, style: 'dark' },
     lines: { visible: true, opacity: 20, width: 1 },
     points: { visible: false, opacity: 50, size: 1 },
     heatmap: { visible: true, opacity: 100, radius: 30, intensity: 1, threshold: 0.03 },
@@ -79,4 +79,16 @@ test('the button for small screens shows the controls until pressed again or Esc
     userEvent.click(button);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('offers the map styles and reports the chosen one', () => {
+    const onChange = vi.fn();
+    render(<Controls onChange={onChange} />);
+    userEvent.click(screen.getByRole('button', { name: /^Map/ }));
+    const picker = screen.getByRole('combobox', { name: 'Style' });
+
+    expect(picker).toHaveDisplayValue('Dark');
+    userEvent.selectOptions(picker, 'Light');
+
+    expect(onChange).toHaveBeenCalledWith('map', { style: 'light' });
 });

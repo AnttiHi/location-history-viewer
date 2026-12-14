@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "vite",
+    "start:browser": "vite --mode browser --port 5173",
     "build": "vite build",
+    "build:browser": "vite build --mode browser",
     "preview": "vite preview",
     "test": "vitest",
     "lint": "eslint ."
@@ -14,11 +16,13 @@
     "@deck.gl/aggregation-layers": "^9.1.7",
     "@deck.gl/layers": "^9.1.7",
     "@deck.gl/react": "^9.1.7",
+    "@zip.js/zip.js": "^2.27.0",
     "deck.gl": "^9.1.7",
-    "mapbox-gl": "^3.10.0",
+    "maplibre-gl": "^5.24.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-map-gl": "^8.0.1"
+    "react-map-gl": "^8.0.1",
+    "saxes": "^6.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

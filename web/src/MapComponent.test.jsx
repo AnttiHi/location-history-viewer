@@ -1,12 +1,16 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MapComponent from './MapComponent';
-import { getCount, getDateRange, getPoints, getTypes } from './data';
+import { getCount, getDateRange, getPoints, getTypes, importFiles } from './data';
 
 const mockBounds = [24, 60, 25, 61];
 let mockLayers;
 
-vi.mock('./data');
+const mockLocal = vi.hoisted(() => ({ value: false }));
+vi.mock('./data', () => ({
+    getCount: vi.fn(), getDateRange: vi.fn(), getPoints: vi.fn(), getTypes: vi.fn(), importFiles: vi.fn(),
+    get isLocal() { return mockLocal.value; },
+}));
 // Drawing needs WebGL, so these only keep what they are given.
 vi.mock('@deck.gl/react', async () => {
     const React = await import('react');
@@ -23,7 +27,7 @@ vi.mock('@deck.gl/layers', () => {
     return { ScatterplotLayer: Layer, LineLayer: Layer };
 });
 vi.mock('@deck.gl/aggregation-layers', () => ({ HeatmapLayer: class {} }));
-vi.mock('react-map-gl/mapbox', () => ({ Map: () => null }));
+vi.mock('react-map-gl/maplibre', () => ({ Map: () => null }));
 
 const point = (id, lat = 65, lng = 25.5) => ({
     id,
@@ -51,6 +55,7 @@ function serve({ points = [point(1), point(3)], step = 2, areaCount = 1, areaPoi
 }
 
 beforeEach(() => {
+    mockLocal.value = false;
     localStorage.clear();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -195,5 +200,30 @@ describe('loading an area', () => {
         await waitFor(() => expect(screen.queryByText('Loading points')).not.toBeInTheDocument());
 
         expect(screen.queryByRole('button', { name: 'Load full detail here' })).not.toBeInTheDocument();
+    });
+});
+
+describe('importing files', () => {
+    test('is not offered when the data comes from the API', async () => {
+        serve();
+        render(<MapComponent />);
+        await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
+
+        expect(screen.queryByRole('button', { name: 'Import files' })).not.toBeInTheDocument();
+    });
+
+    test('loads the points again after an import', async () => {
+        mockLocal.value = true;
+        serve({ points: [] });
+        render(<MapComponent />);
+        await waitFor(() => expect(screen.queryByText('Loading points')).not.toBeInTheDocument());
+        expect(drawnIds()).toEqual([]);
+
+        serve();
+        importFiles.mockResolvedValue({ added: 2, found: 2, read: 1, broken: 0, unsupported: 0, withoutPosition: 0 });
+        userEvent.upload(screen.getByLabelText('Files to import'), [new File(['x'], 'a.tcx')]);
+
+        await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
+        expect(screen.getByText('Added 2 points.')).toBeInTheDocument();
     });
 });

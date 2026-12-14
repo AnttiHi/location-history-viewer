@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
+  <Activities>
+    <Activity Sport="Walking">
+      <Id>2024-03-01T10:00:00.000Z</Id>
+      <Lap StartTime="2024-03-01T10:00:00.000Z">
+        <TotalTimeSeconds>40</TotalTimeSeconds><DistanceMeters>52.5</DistanceMeters><Calories>3.25</Calories>
+        <Track>
+          <Trackpoint><DistanceMeters>0</DistanceMeters><Time>2024-03-01T10:00:00.000Z</Time></Trackpoint>
+          <Trackpoint><DistanceMeters>0</DistanceMeters><Time>2024-03-01T10:00:05.000Z</Time><Position><LatitudeDegrees>60.1</LatitudeDegrees><LongitudeDegrees>24.9</LongitudeDegrees></Position><AltitudeMeters>10.5</AltitudeMeters></Trackpoint>
+          <Trackpoint><DistanceMeters>10.5</DistanceMeters><Time>2024-03-01T10:00:10.250Z</Time><Position><LatitudeDegrees>60.1001</LatitudeDegrees><LongitudeDegrees>24.9001</LongitudeDegrees></Position><AltitudeMeters>11</AltitudeMeters></Trackpoint>
+          <Trackpoint><DistanceMeters>20</DistanceMeters><Time>2024-03-01T10:00:15.000Z</Time></Trackpoint>
+          <Trackpoint><DistanceMeters>30</DistanceMeters><Time>2024-03-01T10:00:20.000Z</Time><Position><LatitudeDegrees>60.1003</LatitudeDegrees><LongitudeDegrees>24.9003</LongitudeDegrees></Position><AltitudeMeters>-3</AltitudeMeters><Position><LatitudeDegrees>60.2</LatitudeDegrees><LongitudeDegrees>24.8</LongitudeDegrees></Position><AltitudeMeters>12</AltitudeMeters></Trackpoint>
+          <Trackpoint><DistanceMeters>52.5</DistanceMeters><Time>2024-03-01T10:00:40.000Z</Time><Position><LatitudeDegrees>60.1004</LatitudeDegrees><LongitudeDegrees>24.9004</LongitudeDegrees></Position></Trackpoint>
+        </Track>
+      </Lap>
+    </Activity>
+    <Activity Sport="Weightlifting">
+      <Id>2024-03-01T12:00:00.000Z</Id>
+      <Lap StartTime="2024-03-01T12:00:00.000Z">
+        <TotalTimeSeconds>600</TotalTimeSeconds><DistanceMeters>0</DistanceMeters><Calories>50</Calories>
+        <Track>
+          <Trackpoint><DistanceMeters>0</DistanceMeters><Time>2024-03-01T12:00:00.000Z</Time></Trackpoint>
+          <Trackpoint><DistanceMeters>0</DistanceMeters><Time>2024-03-01T12:10:00.000Z</Time></Trackpoint>
+        </Track>
+      </Lap>
+    </Activity>
+    <Activity Sport="Biking">
+      <Id>2024-03-01T10:00:00.000Z</Id>
+      <Lap StartTime="2024-03-01T13:00:00.000Z">
+        <TotalTimeSeconds>10</TotalTimeSeconds><DistanceMeters>80</DistanceMeters><Calories>5</Calories>
+        <Track>
+          <Trackpoint><DistanceMeters>0</DistanceMeters><Time>2024-03-01T13:00:00.000Z</Time><Position><LatitudeDegrees>-33.85</LatitudeDegrees><LongitudeDegrees>-151.2</LongitudeDegrees></Position></Trackpoint>
+          <Trackpoint><DistanceMeters>80</DistanceMeters><Time>2024-03-01T13:00:10.000Z</Time><Position><LatitudeDegrees>-33.8501</LatitudeDegrees><LongitudeDegrees>-151.2001</LongitudeDegrees></Position></Trackpoint>
+        </Track>
+      </Lap>
+    </Activity>
+  </Activities>
+</TrainingCenterDatabase>

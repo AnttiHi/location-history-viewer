@@ -1,7 +1,7 @@
 - Install [Docker](https://www.docker.com/)
 - [Download](https://takeout.google.com) Google Fit history (only select Fit -> Activities)
 - Create a folder called "data" and move your takeout zip files there. Any number of supported files is accepted, with any names
-- Rename ".env.example" into ".env", add a mapbox token if you want to see the map
+- Rename ".env.example" into ".env"
 - Open a terminal in this folder and run `docker compose up --build`
 - Wait for all the containers to load. This might take a while, especially with a large dataset
 - After all the containers have loaded, open http://localhost:3000/ to visualize your Google Fit history
@@ -45,3 +45,14 @@ To run on machines with a weak GPU or little RAM, the map loads at most 200,000 
 To see every point of a smaller area without turning the mode off, zoom in and press "Load full detail here". An area can have at most 200,000 points, and loading another area replaces the previous one.
 
 The API returns all points unless `/locations` and `/locations/count` are given a limit, such as `?max_points=200000`. Both also accept an area as `minLng`, `minLat`, `maxLng` and `maxLat`.
+
+## Version that runs in the browser
+
+A version without Docker is being built. It reads Google Takeout zips and `.tcx` files in the browser, and the points stay there until the page is closed. To try it, install [Node.js](https://nodejs.org) 22 and run this in the "web" folder:
+
+- `npm install`
+- `npm run start:browser`, then open http://localhost:5173 and press "Import files"
+
+## Background map
+
+The background map comes from [OpenFreeMap](https://openfreemap.org), which needs no account or token. It can see which areas of the map are viewed, but not your points.

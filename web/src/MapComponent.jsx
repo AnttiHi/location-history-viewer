@@ -2,20 +2,22 @@ import React, { useCallback, useEffect, useRef, useState, useMemo } from "react"
 import { DeckGL } from "@deck.gl/react";
 import { ScatterplotLayer, LineLayer} from "@deck.gl/layers";
 import {HeatmapLayer} from "@deck.gl/aggregation-layers";
-import { Map as MapboxMap } from "react-map-gl/mapbox";
-import "mapbox-gl/dist/mapbox-gl.css";
+import { Map as BackgroundMap } from "react-map-gl/maplibre";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./MapComponent.css";
 import AreaDetail from "./AreaDetail";
 import LayerControls from './LayerControls';
 import { ActivityMenu, DateMenu } from "./FilterControls";
+import ImportPanel from "./ImportPanel";
 import HoverTooltip from "./HoverTooltip";
 import LoadingDialog from "./LoadingDialog";
 import LocateButton from "./LocateButton";
 import LockedHighlight from "./LockedHighlight";
 import SettingsMenu from "./SettingsMenu";
+import { DEFAULT_MAP_STYLE, MAP_STYLES, toMapStyle } from "./mapStyles";
 import useDeviceLocation from "./useDeviceLocation";
 import usePersistentState from "./usePersistentState";
-import { getCount, getDateRange, getPoints, getTypes } from "./data";
+import { getCount, getDateRange, getPoints, getTypes, isLocal } from "./data";
 import { mergeAreaDetail } from "./utils/functions/areaDetail";
 import { defaultActivityColor, hexToRgb } from "./utils/functions/color";
 import { dateRangeToTimes, toLocalDate } from "./utils/functions/dates";
@@ -23,10 +25,8 @@ import { createHoverIndex } from "./utils/functions/hoverIndex";
 import { getBearing } from "./utils/functions/getBearing";
 import { hslToRgb } from "./utils/functions/hslToRgb";
 
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
-
 const DEFAULT_LAYERS = {
-    map: { visible: true, opacity: 100, style: "mapbox://styles/mapbox/dark-v11" },
+    map: { visible: true, opacity: 100, style: DEFAULT_MAP_STYLE },
     points: { visible: true, opacity: 50, size: 1 },
     lines: { visible: false, opacity: 20, width: 1 },
     heatmap: { visible: false, opacity: 100, radius: 30, intensity: 1, threshold: 0.03 },
@@ -118,6 +118,8 @@ export default function MapComponent() {
     const areaController = useRef(null);
     const deckRef = useRef(null);
     const [loadProgress, setLoadProgress] = useState(INITIAL_LOAD_PROGRESS);
+    // Changes when files have been imported, to load the points again.
+    const [importCount, setImportCount] = useState(0);
 
     const [viewState, setViewState] = useState({
         longitude: 25.5,
@@ -203,7 +205,7 @@ export default function MapComponent() {
             controller.abort();
             areaController.current?.abort();
         };
-    }, [dataSource, maxPoints]);
+    }, [dataSource, maxPoints, importCount]);
 
     const loadVisibleArea = useCallback(async () => {
         const bounds = deckRef.current?.deck?.getViewports()[0]?.getBounds();
@@ -515,9 +517,8 @@ export default function MapComponent() {
                 style={{ width: '100%', height: '100%' }}
             >
                 {layers.map.visible && (
-                    <MapboxMap
-                        mapboxAccessToken={MAPBOX_TOKEN}
-                        mapStyle={layers.map.style}
+                    <BackgroundMap
+                        mapStyle={MAP_STYLES[toMapStyle(layers.map.style)].url}
                         ref={setMapInstance}
                     />
                 )}
@@ -542,6 +543,7 @@ export default function MapComponent() {
                     />
                 )}
                 {lockedActivity && <LockedHighlight activity={lockedActivity} onTurnOff={() => setLockedActivity(null)} />}
+                {isLocal && <ImportPanel onImported={() => setImportCount((prev) => prev + 1)} />}
             </div>
             {deviceLocation && <LocateButton onClick={centreOnLocation} />}
             <SettingsMenu settings={settings} onChange={updateSettings} />

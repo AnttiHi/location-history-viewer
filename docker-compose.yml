@@ -61,9 +61,6 @@ services:
     container_name: dev-web
     ports:
       - "3000:3000"
-    environment:
-      # The second name is from before the move to Vite, so that older .env files still work.
-      VITE_MAPBOX_TOKEN: ${VITE_MAPBOX_TOKEN:-${REACT_APP_MAPBOX_TOKEN:-}}
     depends_on:
       api:
         condition: service_started

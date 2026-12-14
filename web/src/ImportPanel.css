@@ -1,0 +1,27 @@
+.import-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    background: rgba(18, 20, 26, 0.72);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 13px;
+}
+
+.import-panel__message:empty {
+    display: none;
+}
+
+.import-panel__count {
+    font-variant-numeric: tabular-nums;
+}
+
+.import-panel .filter-link {
+    align-self: center;
+}

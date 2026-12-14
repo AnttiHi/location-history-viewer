@@ -1,11 +1,7 @@
 import React, { useEffect, useState } from "react";
 import ControlMenu, { Switch } from "./ControlMenu";
+import { MAP_STYLES, toMapStyle } from "./mapStyles";
 
-const MAP_STYLES = {
-    Dark: "mapbox://styles/mapbox/dark-v11",
-    Light: "mapbox://styles/mapbox/light-v11",
-    Satellite: "mapbox://styles/mapbox/satellite-v9",
-};
 
 // Opacity starts at 1: a layer that should not be seen is switched off, not drawn at 0.
 const OPACITY = { key: "opacity", label: "Opacity", min: 1, max: 100, step: 1, format: (v) => `${v}%` };
@@ -68,9 +64,9 @@ function LayerMenu({ layer, settings, onChange, open, onToggle }) {
             {layer.hasStylePicker && (
                 <label className="layer-control">
                     <span className="layer-control__label">Style</span>
-                    <select value={settings.style} onChange={(e) => onChange(layer.id, { style: e.target.value })}>
-                        {Object.entries(MAP_STYLES).map(([label, value]) => (
-                            <option key={value} value={value}>{label}</option>
+                    <select value={toMapStyle(settings.style)} onChange={(e) => onChange(layer.id, { style: e.target.value })}>
+                        {Object.entries(MAP_STYLES).map(([id, { label }]) => (
+                            <option key={id} value={id}>{label}</option>
                         ))}
                     </select>
                 </label>

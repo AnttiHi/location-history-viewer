@@ -1,0 +1,23 @@
+
+  <?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
+  <Activities>
+    <Activity Sport="Running">
+      <Id>Run &amp; rest</Id>
+      <Lap StartTime="2024-04-01T08:00:00Z">
+        <TotalTimeSeconds>30</TotalTimeSeconds><DistanceMeters>100</DistanceMeters><Calories>10</Calories><AverageHeartRateBpm><Value>120</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>140</Value></MaximumHeartRateBpm>
+        <Track>
+          <Trackpoint><Position><LatitudeDegrees>60.5</LatitudeDegrees><LongitudeDegrees>25.5</LongitudeDegrees></Position><Time>2024-04-01T08:00:00</Time><AltitudeMeters>42.6</AltitudeMeters><DistanceMeters>0</DistanceMeters><HeartRateBpm><Value>100</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>0</ns3:Speed><ns3:RunCadence>0</ns3:RunCadence></ns3:TPX></Extensions></Trackpoint>
+          <Trackpoint><Position><LatitudeDegrees>60.5001</LatitudeDegrees><LongitudeDegrees>25.5001</LongitudeDegrees></Position><Time>2024-04-01T11:00:30+03:00</Time><AltitudeMeters>43</AltitudeMeters><DistanceMeters>100</DistanceMeters><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3.25</ns3:Speed><ns3:RunCadence>81</ns3:RunCadence></ns3:TPX></Extensions></Trackpoint>
+        </Track>
+      </Lap>
+      <Lap StartTime="2024-04-01T08:10:00Z">
+        <TotalTimeSeconds>90</TotalTimeSeconds><DistanceMeters>300</DistanceMeters><Calories>30</Calories><AverageHeartRateBpm><Value>160</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>171</Value></MaximumHeartRateBpm>
+        <Track>
+          <Trackpoint><Position><LatitudeDegrees>60.5002</LatitudeDegrees><LongitudeDegrees>25.5002</LongitudeDegrees></Position><Time>2024-04-01 08:10:00.5Z</Time><AltitudeMeters>43</AltitudeMeters><DistanceMeters>110.5</DistanceMeters><HeartRateBpm><Value>150</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3</ns3:Speed><ns3:RunCadence>82</ns3:RunCadence></ns3:TPX></Extensions></Trackpoint>
+          <Trackpoint><Position><LatitudeDegrees>60.5003</LatitudeDegrees><LongitudeDegrees>25.5003</LongitudeDegrees></Position><Time>2024-04-01T08:11:30Z</Time><AltitudeMeters>44</AltitudeMeters><DistanceMeters>400</DistanceMeters><HeartRateBpm><Value>171</Value></HeartRateBpm><Extensions><ns3:TPX><ns3:Speed>3.5</ns3:Speed><ns3:RunCadence>83</ns3:RunCadence></ns3:TPX></Extensions></Trackpoint>
+        </Track>
+      </Lap>
+    </Activity>
+  </Activities>
+</TrainingCenterDatabase>
