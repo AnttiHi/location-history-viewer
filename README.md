@@ -48,10 +48,16 @@ The API returns all points unless `/locations` and `/locations/count` are given 
 
 ## Version that runs in the browser
 
-A version without Docker is being built. It reads Google Takeout zips and `.tcx` files in the browser, and the points stay there until the page is closed. To try it, install [Node.js](https://nodejs.org) 22 and run this in the "web" folder:
+A version without Docker is being built. It reads Google Takeout zips and `.tcx` files in the browser and saves the points there, so they are still on the map at the next visit. To try it, install [Node.js](https://nodejs.org) 22 and run this in the "web" folder:
 
 - `npm install`
 - `npm run start:browser`, then open http://localhost:5173 and press "Import files"
+
+To open it on a phone, run `npm run start:phone` instead and open `http://<computer's IP address>:5174`, with the address the computer has in the same network or in a VPN such as Tailscale. This lets others in those networks open the app too, but not see your points, which stay in the browser that imported them. Browsers do not share the phone's location with this address, as it is not `https`.
+
+Files that were already imported are skipped, also inside zips, so a newer export only adds what is new. "Your data" in the settings shows what is saved and deletes it.
+
+Keep your export files. The points are saved for one browser and one address, and are lost if the browser's data is cleared. The browser may also remove them if the device runs low on space.
 
 ## Background map
 

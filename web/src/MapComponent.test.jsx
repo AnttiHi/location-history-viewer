@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MapComponent from './MapComponent';
-import { getCount, getDateRange, getPoints, getTypes, importFiles } from './data';
+import { deleteStoredData, getCount, getDateRange, getPoints, getStoredData, getTypes, importFiles } from './data';
 
 const mockBounds = [24, 60, 25, 61];
 let mockLayers;
@@ -9,6 +9,7 @@ let mockLayers;
 const mockLocal = vi.hoisted(() => ({ value: false }));
 vi.mock('./data', () => ({
     getCount: vi.fn(), getDateRange: vi.fn(), getPoints: vi.fn(), getTypes: vi.fn(), importFiles: vi.fn(),
+    deleteStoredData: vi.fn(), getStoredData: vi.fn(),
     get isLocal() { return mockLocal.value; },
 }));
 // Drawing needs WebGL, so these only keep what they are given.
@@ -57,7 +58,6 @@ function serve({ points = [point(1), point(3)], step = 2, areaCount = 1, areaPoi
 beforeEach(() => {
     mockLocal.value = false;
     localStorage.clear();
-    vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -220,10 +220,27 @@ describe('importing files', () => {
         expect(drawnIds()).toEqual([]);
 
         serve();
-        importFiles.mockResolvedValue({ added: 2, found: 2, read: 1, broken: 0, unsupported: 0, withoutPosition: 0 });
+        importFiles.mockResolvedValue({ added: 2, found: 2, read: 1, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 });
         userEvent.upload(screen.getByLabelText('Files to import'), [new File(['x'], 'a.tcx')]);
 
         await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
         expect(screen.getByText('Added 2 points.')).toBeInTheDocument();
+    });
+
+    test('deleting the data empties the map and forgets the locked path', async () => {
+        mockLocal.value = true;
+        localStorage.setItem('fit-history-viewer.lockedActivity', JSON.stringify({ id: 'a', type: 'Walking', time: 0 }));
+        serve();
+        getStoredData.mockResolvedValue({ points: 2, activities: 1, bytes: 60, files: [{ name: 'a.zip', size: 1, importedAt: 1 }], isProtected: true });
+        deleteStoredData.mockImplementation(async () => serve({ points: [] }));
+        render(<MapComponent />);
+        await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
+
+        userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+        userEvent.click(await screen.findByRole('button', { name: 'Delete everything' }));
+        userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+        await waitFor(() => expect(drawnIds()).toEqual([]));
+        expect(JSON.parse(localStorage.getItem('fit-history-viewer.lockedActivity'))).toBeNull();
     });
 });

@@ -14,3 +14,5 @@ export const getPoints = isLocal ? local.getPoints : api.getPoints;
 
 // Only for local data, see local/index.js.
 export const importFiles = isLocal ? local.importFiles : null;
+export const getStoredData = isLocal ? local.getStoredData : null;
+export const deleteStoredData = isLocal ? local.deleteStoredData : null;

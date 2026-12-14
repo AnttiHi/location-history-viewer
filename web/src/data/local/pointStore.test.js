@@ -1,7 +1,14 @@
+/**
+ * @vitest-environment node
+ */
+import 'fake-indexeddb/auto';
 import { DatasetBuilder } from './columns';
 import { createPointStore } from './pointStore';
+import { createStorage } from './storage';
 
 const source = 'activity';
+let databases = 0;
+const emptyStore = () => createPointStore(createStorage(`test-${++databases}`));
 
 // Points one second apart, going north from 60 degrees.
 function datasetOf(count, { type = 'Walking', id = type, from = 0 } = {}) {
@@ -11,25 +18,27 @@ function datasetOf(count, { type = 'Walking', id = type, from = 0 } = {}) {
     return builder.finish();
 }
 
-function storeOf(...datasets) {
-    const store = createPointStore();
-    datasets.forEach((activity) => store.add({ activity }));
+const add = (store, datasets) => store.add({ datasets, files: [] });
+
+async function storeOf(...datasets) {
+    const store = emptyStore();
+    for (const activity of datasets) await add(store, { activity });
     return store;
 }
 
-const seconds = (points) => points.map(({ timestamp }) => Date.parse(timestamp) / 1000);
+const seconds = async (points) => (await points).map(({ timestamp }) => Date.parse(timestamp) / 1000);
 
-test('answers as the API does when there is no data', () => {
-    const store = createPointStore();
+test('answers as the API does when there is no data', async () => {
+    const store = emptyStore();
 
-    expect(store.getDateRange({ source })).toEqual({ first_timestamp: null, last_timestamp: null });
-    expect(store.getTypes({ source })).toEqual([]);
-    expect(store.getCount({ source, maxPoints: 10 })).toEqual({ count: 0, step: 1 });
-    expect(store.getPoints({ source, maxPoints: 10, page: 1, limit: 10 })).toEqual([]);
+    expect(await store.getDateRange({ source })).toEqual({ first_timestamp: null, last_timestamp: null });
+    expect(await store.getTypes({ source })).toEqual([]);
+    expect(await store.getCount({ source, maxPoints: 10 })).toEqual({ count: 0, step: 1 });
+    expect(await store.getPoints({ source, maxPoints: 10, page: 1, limit: 10 })).toEqual([]);
 });
 
-test('gives points in the same form as the API', () => {
-    expect(storeOf(datasetOf(1)).getPoints({ source, page: 1, limit: 10 })).toEqual([{
+test('gives points in the same form as the API', async () => {
+    expect(await (await storeOf(datasetOf(1))).getPoints({ source, page: 1, limit: 10 })).toEqual([{
         id: 0,
         geojson: { type: 'Point', coordinates: [60, 25] },
         timestamp: '1970-01-01T00:00:00.000Z',
@@ -38,54 +47,113 @@ test('gives points in the same form as the API', () => {
     }]);
 });
 
-test('thins evenly to at most the given number of points', () => {
-    const store = storeOf(datasetOf(10));
+test('thins evenly to at most the given number of points', async () => {
+    const store = await storeOf(datasetOf(10));
 
-    expect(store.getCount({ source, maxPoints: 4 })).toEqual({ count: 4, step: 3 });
-    expect(seconds(store.getPoints({ source, maxPoints: 4, page: 1, limit: 10 }))).toEqual([0, 3, 6, 9]);
-    expect(store.getCount({ source, maxPoints: 10 })).toEqual({ count: 10, step: 1 });
+    expect(await store.getCount({ source, maxPoints: 4 })).toEqual({ count: 4, step: 3 });
+    expect(await seconds(store.getPoints({ source, maxPoints: 4, page: 1, limit: 10 }))).toEqual([0, 3, 6, 9]);
+    expect(await store.getCount({ source, maxPoints: 10 })).toEqual({ count: 10, step: 1 });
 });
 
-test('pages continue where the last one ended', () => {
-    const store = storeOf(datasetOf(10));
+test('pages continue where the last one ended', async () => {
+    const store = await storeOf(datasetOf(10));
     const page = (number, maxPoints) => seconds(store.getPoints({ source, maxPoints, page: number, limit: 2 }));
 
-    expect([page(1, 5), page(2, 5), page(3, 5), page(4, 5)]).toEqual([[0, 2], [4, 6], [8], []]);
-    expect(page(5, null)).toEqual([8, 9]);
+    expect(await Promise.all([page(1, 5), page(2, 5), page(3, 5), page(4, 5)])).toEqual([[0, 2], [4, 6], [8], []]);
+    expect(await page(5, null)).toEqual([8, 9]);
 });
 
-test('an area includes its edges, and is thinned on its own', () => {
-    const store = storeOf(datasetOf(10));
+test('an area includes its edges, and is thinned on its own', async () => {
+    const store = await storeOf(datasetOf(10));
     const bounds = [25, 60.02, 25, 60.05];
 
-    expect(store.getCount({ source, bounds })).toEqual({ count: 4, step: 1 });
-    expect(seconds(store.getPoints({ source, bounds, page: 1, limit: 10 }))).toEqual([2, 3, 4, 5]);
-    expect(seconds(store.getPoints({ source, bounds, maxPoints: 2, page: 1, limit: 10 }))).toEqual([2, 4]);
-    expect(store.getCount({ source, bounds: [26, 60, 27, 61] })).toEqual({ count: 0, step: 1 });
+    expect(await store.getCount({ source, bounds })).toEqual({ count: 4, step: 1 });
+    expect(await seconds(store.getPoints({ source, bounds, page: 1, limit: 10 }))).toEqual([2, 3, 4, 5]);
+    expect(await seconds(store.getPoints({ source, bounds, maxPoints: 2, page: 1, limit: 10 }))).toEqual([2, 4]);
+    expect(await store.getCount({ source, bounds: [26, 60, 27, 61] })).toEqual({ count: 0, step: 1 });
 });
 
-test('counts types, the largest first and then by name', () => {
-    const store = storeOf(
+test('counts types, the largest first and then by name', async () => {
+    const store = await storeOf(
         datasetOf(1, { type: 'Running' }),
         datasetOf(2, { type: 'Walking', from: 10 }),
         datasetOf(1, { type: 'Biking', from: 20 }),
         datasetOf(3, { type: 'Walking', id: 'another walk', from: 30 })
     );
 
-    expect(store.getTypes({ source })).toEqual([
+    expect(await store.getTypes({ source })).toEqual([
         { type: 'Walking', count: 5 },
         { type: 'Biking', count: 1 },
         { type: 'Running', count: 1 },
     ]);
 });
 
-test('adding says how many points were new, and keeps sources apart', () => {
-    const store = createPointStore();
+test('adding says how many points were new, and keeps sources apart', async () => {
+    const store = emptyStore();
 
-    expect(store.add({ activity: datasetOf(10) })).toEqual({ added: 10 });
-    expect(store.add({ activity: datasetOf(12) })).toEqual({ added: 2 });
-    expect(store.add({ activity: datasetOf(12) })).toEqual({ added: 0 });
-    expect(store.getCount({ source }).count).toBe(12);
-    expect(store.getDateRange({ source }).last_timestamp).toBe('1970-01-01T00:00:11.000Z');
-    expect(store.getCount({ source: 'location_history' }).count).toBe(0);
+    expect(await add(store, { activity: datasetOf(10) })).toEqual({ added: 10 });
+    expect(await add(store, { activity: datasetOf(12) })).toEqual({ added: 2 });
+    expect(await add(store, { activity: datasetOf(12) })).toEqual({ added: 0 });
+    expect((await store.getCount({ source })).count).toBe(12);
+    expect((await store.getDateRange({ source })).last_timestamp).toBe('1970-01-01T00:00:11.000Z');
+    expect((await store.getCount({ source: 'location_history' })).count).toBe(0);
+});
+
+test('another tab or a later visit finds what was saved', async () => {
+    const name = `test-${++databases}`;
+    await add(createPointStore(createStorage(name)), { activity: datasetOf(3) });
+    const later = createPointStore(createStorage(name));
+
+    expect((await later.getCount({ source })).count).toBe(3);
+    expect(await later.getTypes({ source })).toEqual([{ type: 'Walking', count: 3 }]);
+});
+
+test('importing in two tabs at once keeps the points of both', async () => {
+    const name = `test-${++databases}`;
+    const [one, two] = [createPointStore(createStorage(name)), createPointStore(createStorage(name))];
+    const run = datasetOf(2, { type: 'Running', from: 10 });
+
+    const results = await Promise.all([add(one, { activity: datasetOf(3) }), add(two, { activity: run })]);
+
+    expect(results).toEqual([{ added: 3 }, { added: 2 }]);
+    const later = createPointStore(createStorage(name));
+    expect(await later.getTypes({ source })).toEqual([{ type: 'Walking', count: 3 }, { type: 'Running', count: 2 }]);
+});
+
+test('a tab that still has deleted points does not bring them back', async () => {
+    const name = `test-${++databases}`;
+    const [one, two] = [createPointStore(createStorage(name)), createPointStore(createStorage(name))];
+    await add(one, { activity: datasetOf(3) });
+    await two.deleteAll();
+
+    expect(await add(one, { activity: datasetOf(1, { from: 10 }) })).toEqual({ added: 1 });
+    expect((await one.getCount({ source })).count).toBe(1);
+});
+
+test('a failed save leaves the points as they were', async () => {
+    const storage = createStorage(`test-${++databases}`);
+    const store = createPointStore(storage);
+    await add(store, { activity: datasetOf(3) });
+    vi.spyOn(storage, 'save').mockRejectedValue(new Error('disk full'));
+
+    await expect(add(store, { activity: datasetOf(9) })).rejects.toThrow('disk full');
+    expect((await store.getCount({ source })).count).toBe(3);
+});
+
+test('tries to read again after that failed', async () => {
+    const storage = createStorage(`test-${++databases}`);
+    const store = createPointStore(storage);
+    await add(createPointStore(storage), { activity: datasetOf(3) });
+    vi.spyOn(storage, 'readDataset').mockRejectedValueOnce(new Error('disk error'));
+
+    await expect(store.getCount({ source })).rejects.toThrow('disk error');
+    expect((await store.getCount({ source })).count).toBe(3);
+});
+
+test('deleting leaves nothing', async () => {
+    const store = await storeOf(datasetOf(3));
+    await store.deleteAll();
+
+    expect((await store.getCount({ source })).count).toBe(0);
+    expect(await store.getSummary()).toMatchObject({ points: 0, files: [] });
 });

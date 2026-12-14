@@ -1,5 +1,5 @@
 // Points are kept as one array per value instead of one object per point, to fit millions of them.
-const CHUNK_POINTS = 250000;
+export const CHUNK_POINTS = 250000;
 export const DEGREES = 1e7;
 
 const WORKOUT_TYPES = {
@@ -9,20 +9,23 @@ const WORKOUT_TYPES = {
     heartRate: Uint8Array, // beats per minute
     cadence: Uint8Array, // as recorded
 };
-const TYPES = {
+const MAP_TYPES = {
     time: Float64Array, // milliseconds, UTC
     lat: Int32Array, // degrees x 10,000,000
     lng: Int32Array,
     activity: Uint32Array, // index in the list of activities
-    ...WORKOUT_TYPES,
 };
+const TYPES = { ...MAP_TYPES, ...WORKOUT_TYPES };
 const NAMES = Object.keys(TYPES);
+export const MAP_NAMES = Object.keys(MAP_TYPES);
+export const WORKOUT_NAMES = Object.keys(WORKOUT_TYPES);
+export const BYTES_PER_POINT = NAMES.reduce((sum, name) => sum + TYPES[name].BYTES_PER_ELEMENT, 0);
 
 // The largest value means "missing", as 0 is a real value.
 export const MISSING = { distance: NaN, altitude: 65535, speed: 65535, heartRate: 255, cadence: 255 };
 const isMissing = (name, value) => Object.is(value, MISSING[name]);
 
-const allocate = (length) => Object.fromEntries(NAMES.map((name) => [name, new TYPES[name](length)]));
+export const allocate = (length, names = NAMES) => Object.fromEntries(names.map((name) => [name, new TYPES[name](length)]));
 const toStep = (value, largest) => Math.min(largest, Math.max(0, Math.round(value)));
 
 export const emptyDataset = () => ({ length: 0, columns: allocate(0), activities: [] });

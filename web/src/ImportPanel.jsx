@@ -1,14 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { importFiles } from "./data";
+import { plural } from "./utils/functions/plural";
 import "./ImportPanel.css";
 
-const plural = (count, one, many) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+const STAGES = { sorting: "Sorting points…", saving: "Saving…" };
 
-function describe({ added, found, read, broken }) {
+const FAILURES = {
+    QuotaExceededError: "There is not enough storage space, so nothing was added. Free up space on this device and try again.",
+    WorkerStartError: "The import could not start. Reload the page. If that does not help, an ad blocker may be stopping it.",
+    VersionError: "This page is out of date. Reload it and try again.",
+};
+
+function describe({ added, found, read, broken, alreadyImported }) {
     const skipped = broken > 0 ? ` ${plural(broken, "file was", "files were")} broken and skipped.` : "";
     if (found > 0) {
         return (added > 0 ? `Added ${plural(added, "point", "points")}.` : "Everything in these files was already here.") + skipped;
     }
+    if (alreadyImported > 0) return `Everything in these files was already here.${skipped}`;
     if (read > 0) return `These files have no activities with a route.${skipped}`;
     if (broken > 0) return "These files could not be read. They may be damaged.";
     return "No activities found. Choose a Google Takeout zip with Fit activities, or .tcx files.";
@@ -36,7 +44,7 @@ export default function ImportPanel({ onImported }) {
                 setMessage("Import cancelled");
             } else {
                 console.error(error);
-                setMessage("The import failed. The files may be too large for this device.");
+                setMessage(FAILURES[error.name] ?? "The import failed, so nothing was added. The files may be too large for this device.");
             }
         }
         setProgress(null);
@@ -60,9 +68,11 @@ export default function ImportPanel({ onImported }) {
                     <span className="import-panel__count">
                         {progress.stage === "reading"
                             ? `${Math.floor(progress.done * 100)}%, ${plural(progress.points, "point", "points")}`
-                            : "Sorting points…"}
+                            : STAGES[progress.stage]}
                     </span>
-                    <button type="button" className="filter-link" onClick={() => controller.current.abort()}>Cancel</button>
+                    {progress.stage !== "saving" && (
+                        <button type="button" className="filter-link" onClick={() => controller.current.abort()}>Cancel</button>
+                    )}
                 </>
             ) : (
                 <>

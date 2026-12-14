@@ -1,5 +1,6 @@
 import { BlobReader, ZipReader, configure } from "@zip.js/zip.js";
-import { DatasetBuilder } from "./columns";
+import { BYTES_PER_POINT, DatasetBuilder } from "./columns";
+import { getFileKey } from "./fileKey";
 import { createTcxParser } from "./tcx";
 
 // This already runs in a worker.
@@ -9,6 +10,8 @@ configure({ useWebWorkers: false });
 // so renaming a phone export cannot make it pass for an activity.
 const FORMATS = { tcx: { source: "activity", createParser: createTcxParser } };
 const PROGRESS_INTERVAL = 200;
+// Browsers compress what they save, real activities to about half. Below this it surely does not fit.
+const SMALLEST_SAVED_SHARE = 1 / 3;
 
 const isZip = (name) => /\.zip$/i.test(name);
 const isGzip = (name) => /\.gz$/i.test(name);
@@ -25,25 +28,52 @@ async function readAll(stream, onBytes) {
     }
 }
 
-// Each item is one file to read, either on its own or inside a zip.
-async function listItems(files, stats) {
+// Each item is one file to read, either on its own or inside a zip. Those with a known key are left out.
+// A zip is always looked into, as it can have files that could not be read when it was last imported.
+async function listItems(files, knownKeys, stats) {
     const items = [];
     const zips = [];
+    const known = new Set(knownKeys);
+    const addItem = (item) => {
+        if (known.has(item.key)) {
+            stats.alreadyImported++;
+        } else {
+            known.add(item.key);
+            items.push(item);
+        }
+    };
     for (const file of files) {
         if (isZip(file.name)) {
             const zip = new ZipReader(new BlobReader(file));
             try {
-                for (const entry of await zip.getEntries()) {
-                    if (entry.directory) continue;
-                    if (!formatOf(entry.filename)) stats.unsupported++;
-                    else items.push({ name: entry.filename, size: entry.uncompressedSize, writeTo: (writable) => entry.getData(writable) });
-                }
+                const entries = await zip.getEntries();
+                const picked = { key: await getFileKey(file), name: file.name, size: file.size };
                 zips.push(zip);
+                for (const entry of entries) {
+                    if (entry.directory) continue;
+                    if (!formatOf(entry.filename)) {
+                        stats.unsupported++;
+                        continue;
+                    }
+                    addItem({
+                        key: `${entry.uncompressedSize}-${entry.signature}`, // the zip lists a checksum of each file
+                        picked,
+                        name: entry.filename,
+                        size: entry.uncompressedSize,
+                        writeTo: (writable) => entry.getData(writable),
+                    });
+                }
             } catch {
                 stats.broken++;
             }
         } else if (formatOf(file.name)) {
-            items.push({ name: file.name, size: file.size, writeTo: (writable) => file.stream().pipeTo(writable) });
+            try {
+                const key = await getFileKey(file);
+                const picked = { key, name: file.name, size: file.size };
+                addItem({ ...picked, picked, writeTo: (writable) => file.stream().pipeTo(writable) });
+            } catch {
+                stats.broken++;
+            }
         } else {
             stats.unsupported++;
         }
@@ -51,22 +81,25 @@ async function listItems(files, stats) {
     return { items, close: () => Promise.all(zips.map((zip) => zip.close())) };
 }
 
-// Reads the points of the given files. Broken files are skipped and counted.
-// Returns { datasets: { [source]: dataset }, stats }.
-export async function importFiles(files, onProgress = () => {}) {
-    const stats = { read: 0, broken: 0, unsupported: 0, withoutPosition: 0 };
+// Reads the points of the given files. Broken files are skipped and counted, and so are those with a
+// known key. It stops when the points surely take more than maxBytes to save.
+// Returns { datasets: { [source]: dataset }, files, stats }, where files are the picked files that
+// something was read from, each with the keys of its contents.
+export async function importFiles(files, { knownKeys = [], maxBytes = Infinity, onProgress = () => {} } = {}) {
+    const stats = { read: 0, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 };
+    const readFrom = new Map();
     const builders = {};
-    const { items, close } = await listItems(files, stats);
+    const { items, close } = await listItems(files, knownKeys, stats);
     const size = items.reduce((sum, item) => sum + item.size, 0);
     let bytesRead = 0;
     let lastReport = -Infinity;
+    const countPoints = () => Object.values(builders).reduce((sum, builder) => sum + builder.length, 0);
 
     const reportProgress = () => {
         const now = performance.now();
         if (now - lastReport < PROGRESS_INTERVAL) return;
         lastReport = now;
-        const points = Object.values(builders).reduce((sum, builder) => sum + builder.length, 0);
-        onProgress({ stage: "reading", done: size > 0 ? Math.min(1, bytesRead / size) : 0, points });
+        onProgress({ stage: "reading", done: size > 0 ? Math.min(1, bytesRead / size) : 0, points: countPoints() });
     };
 
     for (const item of items) {
@@ -87,6 +120,8 @@ export async function importFiles(files, onProgress = () => {}) {
             await Promise.all([item.writeTo(counter.writable), readAll(contents, (bytes) => parser.write(bytes))]);
             stats.withoutPosition += parser.end().withoutPosition;
             stats.read++;
+            if (!readFrom.has(item.picked)) readFrom.set(item.picked, []);
+            readFrom.get(item.picked).push(item.key);
         } catch (error) {
             // Running out of memory is not the fault of the file, so it is not hidden as one that is broken.
             if (error instanceof RangeError) throw error;
@@ -94,13 +129,16 @@ export async function importFiles(files, onProgress = () => {}) {
             stats.broken++;
         }
         bytesRead = bytesBefore + item.size;
+        if (countPoints() * BYTES_PER_POINT * SMALLEST_SAVED_SHARE > maxBytes) {
+            throw new DOMException("The points do not fit in the browser's storage", "QuotaExceededError");
+        }
     }
     await close();
 
-    onProgress({ stage: "sorting", done: 1, points: Object.values(builders).reduce((sum, builder) => sum + builder.length, 0) });
+    onProgress({ stage: "sorting", done: 1, points: countPoints() });
     const datasets = {};
     for (const source in builders) {
         if (builders[source].length > 0) datasets[source] = builders[source].finish();
     }
-    return { datasets, stats };
+    return { datasets, files: [...readFrom].map(([picked, contents]) => ({ ...picked, contents })), stats };
 }

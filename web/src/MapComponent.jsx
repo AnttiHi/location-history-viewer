@@ -14,6 +14,7 @@ import LoadingDialog from "./LoadingDialog";
 import LocateButton from "./LocateButton";
 import LockedHighlight from "./LockedHighlight";
 import SettingsMenu from "./SettingsMenu";
+import StoredData from "./StoredData";
 import { DEFAULT_MAP_STYLE, MAP_STYLES, toMapStyle } from "./mapStyles";
 import useDeviceLocation from "./useDeviceLocation";
 import usePersistentState from "./usePersistentState";
@@ -118,8 +119,9 @@ export default function MapComponent() {
     const areaController = useRef(null);
     const deckRef = useRef(null);
     const [loadProgress, setLoadProgress] = useState(INITIAL_LOAD_PROGRESS);
-    // Changes when files have been imported, to load the points again.
+    // Change when files have been imported or everything was deleted, to load the points again.
     const [importCount, setImportCount] = useState(0);
+    const [deleteCount, setDeleteCount] = useState(0);
 
     const [viewState, setViewState] = useState({
         longitude: 25.5,
@@ -182,7 +184,6 @@ export default function MapComponent() {
                 loaded: allGeoData.length,
                 status: finished ? "done" : "loading",
             }));
-            console.log("page: ", page);
             if (!finished) await fetchPage(page + 1);
         };
         const ignoreCancelled = (handler) => (err) => {
@@ -205,7 +206,7 @@ export default function MapComponent() {
             controller.abort();
             areaController.current?.abort();
         };
-    }, [dataSource, maxPoints, importCount]);
+    }, [dataSource, maxPoints, importCount, deleteCount]);
 
     const loadVisibleArea = useCallback(async () => {
         const bounds = deckRef.current?.deck?.getViewports()[0]?.getBounds();
@@ -236,6 +237,11 @@ export default function MapComponent() {
             setAreaLoad({ status: "failed", count: null });
         }
     }, [dataSource]);
+
+    const handleDeleted = useCallback(() => {
+        setDeleteCount((prev) => prev + 1);
+        setLockedActivity(null);
+    }, [setLockedActivity]);
 
     const clearArea = useCallback(() => {
         setArea(null);
@@ -543,10 +549,13 @@ export default function MapComponent() {
                     />
                 )}
                 {lockedActivity && <LockedHighlight activity={lockedActivity} onTurnOff={() => setLockedActivity(null)} />}
-                {isLocal && <ImportPanel onImported={() => setImportCount((prev) => prev + 1)} />}
+                {/* The key clears its message after deleting, and cancels an import that is running. */}
+                {isLocal && <ImportPanel key={deleteCount} onImported={() => setImportCount((prev) => prev + 1)} />}
             </div>
             {deviceLocation && <LocateButton onClick={centreOnLocation} />}
-            <SettingsMenu settings={settings} onChange={updateSettings} />
+            <SettingsMenu settings={settings} onChange={updateSettings}>
+                {isLocal && <StoredData key={`${importCount}-${deleteCount}`} onDeleted={handleDeleted} />}
+            </SettingsMenu>
             <LayerControls
                 layers={layers}
                 onChange={updateLayer}

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Switch } from "./ControlMenu";
 import "./SettingsMenu.css";
 
-export default function SettingsMenu({ settings, onChange }) {
+export default function SettingsMenu({ settings, onChange, children }) {
     const [open, setOpen] = useState(false);
     const rootRef = useRef(null);
 
@@ -80,6 +80,7 @@ export default function SettingsMenu({ settings, onChange }) {
                             onChange={(highlightOnHover) => onChange({ highlightOnHover })}
                         />
                     </div>
+                    {children}
                 </div>
             )}
         </div>

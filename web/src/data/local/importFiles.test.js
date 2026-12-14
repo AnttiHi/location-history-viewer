@@ -7,6 +7,7 @@ import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js';
 import { importFiles } from './importFiles';
 
 const fixture = (name) => new Uint8Array(readFileSync(`src/data/local/fixtures/${name}`));
+const noStats = { read: 0, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 };
 const file = (name, contents) => new File([contents], name);
 
 async function zip(name, entries) {
@@ -20,10 +21,15 @@ test('reads plain, gzipped and zipped files', async () => {
     const alone = await importFiles([file('a.tcx', google)]);
 
     expect(alone.datasets.activity.length).toBe(7);
-    expect(alone.stats).toEqual({ read: 1, broken: 0, unsupported: 0, withoutPosition: 1 });
-    expect(await importFiles([file('a.TCX.gz', gzipSync(google))])).toEqual(alone);
-    expect(await importFiles([await zip('takeout.zip', { 'Takeout/Fit/Activities/a.tcx': google })])).toEqual(alone);
-    expect(await importFiles([await zip('takeout.zip', { 'a.tcx.gz': gzipSync(google) })])).toEqual(alone);
+    expect(alone.stats).toEqual({ ...noStats, read: 1, withoutPosition: 1 });
+    for (const other of [
+        file('a.TCX.gz', gzipSync(google)),
+        await zip('takeout.zip', { 'Takeout/Fit/Activities/a.tcx': google }),
+        await zip('takeout.zip', { 'a.tcx.gz': gzipSync(google) }),
+    ]) {
+        const { datasets, stats } = await importFiles([other]);
+        expect({ datasets, stats }).toEqual({ datasets: alone.datasets, stats: alone.stats });
+    }
 });
 
 test('skips broken files and loads the rest', async () => {
@@ -39,7 +45,7 @@ test('skips broken files and loads the rest', async () => {
         file('good-too.tcx', fixture('google.tcx')),
     ]);
 
-    expect(stats).toEqual({ read: 2, broken: 4, unsupported: 1, withoutPosition: 1 });
+    expect(stats).toEqual({ ...noStats, read: 2, broken: 4, unsupported: 1, withoutPosition: 1 });
     expect(datasets.activity.length).toBe(4 + 7);
     expect(datasets.activity.activities).toHaveLength(3);
 });
@@ -52,13 +58,50 @@ test('finds nothing in files without activities', async () => {
     ]);
 
     expect(datasets).toEqual({});
-    expect(stats).toEqual({ read: 1, broken: 0, unsupported: 2, withoutPosition: 1 });
+    expect(stats).toEqual({ ...noStats, read: 1, unsupported: 2, withoutPosition: 1 });
 });
 
 test('reports progress, ending with sorting', async () => {
     const progress = [];
-    await importFiles([file('a.tcx', fixture('google.tcx'))], (value) => progress.push(value));
+    await importFiles([file('a.tcx', fixture('google.tcx'))], { onProgress: (value) => progress.push(value) });
 
     expect(progress[0]).toMatchObject({ stage: 'reading', done: 1 });
     expect(progress.at(-1)).toEqual({ stage: 'sorting', done: 1, points: 7 });
+});
+
+test('a repeated export only reads what is new or was broken', async () => {
+    const old = { 'a.tcx': fixture('google.tcx'), 'b.tcx': fixture('cut-off.tcx'), 'yoga.tcx': fixture('no-route.tcx') };
+    const first = await importFiles([await zip('first.zip', old)]);
+    expect(first.files).toMatchObject([{ name: 'first.zip', contents: [expect.any(String), expect.any(String)] }]);
+
+    const knownKeys = first.files[0].contents;
+    const again = await importFiles([await zip('second.zip', { ...old, 'new.tcx': fixture('every-field.tcx') })], { knownKeys });
+
+    expect(again.stats).toEqual({ ...noStats, read: 1, broken: 1, alreadyImported: 2 });
+    expect(again.datasets.activity.length).toBe(4);
+    expect(again.files).toMatchObject([{ name: 'second.zip', contents: [expect.any(String)] }]);
+});
+
+test('recognises files picked again, also under another name', async () => {
+    const { files: [{ contents: knownKeys }] } = await importFiles([file('a.tcx', fixture('google.tcx'))]);
+    const again = await importFiles([file('b.tcx', fixture('google.tcx')), file('c.tcx', fixture('every-field.tcx'))], { knownKeys });
+
+    expect(again.stats).toMatchObject({ read: 1, alreadyImported: 1 });
+    expect(again.files).toMatchObject([{ name: 'c.tcx' }]);
+});
+
+test('works where the browser does not offer hashing', async () => {
+    vi.stubGlobal('crypto', {});
+    const picked = file('a.tcx', fixture('google.tcx'));
+    const { files: [{ contents: knownKeys }] } = await importFiles([picked]);
+
+    expect((await importFiles([picked], { knownKeys })).stats).toMatchObject({ read: 0, alreadyImported: 1 });
+    vi.unstubAllGlobals();
+});
+
+test('stops when the points do not fit, even compressed to a third', async () => {
+    const files = [file('a.tcx', fixture('google.tcx'))];
+
+    await expect(importFiles(files, { maxBytes: 69 })).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    await expect(importFiles(files, { maxBytes: 70 })).resolves.toBeDefined();
 });

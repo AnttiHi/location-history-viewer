@@ -1,9 +1,14 @@
-// The same functions as the API, answered by a worker that holds the imported points.
+// The same functions as the API, answered by a worker that holds the points and saves them in the browser.
 import { buffersOf } from "./columns";
+
+const WORKER_START_LIMIT = 30000;
 
 let dataWorker = null;
 let lastId = 0;
 const waiting = new Map();
+
+// Errors keep their name on the way from a worker, as that tells when the storage is full.
+const toError = ({ name, message }) => Object.assign(new Error(message), { name });
 
 function startDataWorker() {
     const worker = new Worker(new URL("./dataWorker.js", import.meta.url), { type: "module" });
@@ -11,7 +16,7 @@ function startDataWorker() {
         const request = waiting.get(id);
         if (!request) return; // cancelled
         if (error === undefined) request.resolve(result);
-        else request.reject(new Error(error));
+        else request.reject(toError(error));
     };
     worker.onerror = (event) => {
         const error = new Error(event.message || "The data worker stopped");
@@ -44,28 +49,71 @@ export const getTypes = query("getTypes");
 export const getCount = query("getCount");
 export const getPoints = query("getPoints");
 
-function readFiles(files, onProgress, signal) {
+// What is saved: { points, activities, bytes, files: [{ name, size, importedAt }], isProtected }.
+// The browser may delete it when space runs low, unless isProtected.
+export async function getStoredData({ signal }) {
+    const [summary, space, isProtected] = await Promise.all([
+        ask("getSummary", {}, { signal }),
+        getSpace(),
+        navigator.storage?.persisted?.().catch(() => false) ?? false,
+    ]);
+    return { ...summary, bytes: space?.usage ?? summary.bytes, isProtected };
+}
+
+export const deleteStoredData = () => ask("deleteAll", {});
+
+// How much the app uses and may use, or null where browsers do not tell, such as on http addresses.
+async function getSpace() {
+    try {
+        return await navigator.storage.estimate();
+    } catch {
+        return null;
+    }
+}
+
+function readFiles(message, onProgress, signal) {
+    let ready = false;
+    let timer;
     const worker = new Worker(new URL("./importWorker.js", import.meta.url), { type: "module" });
     return new Promise((resolve, reject) => {
         signal.throwIfAborted();
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-        worker.onmessage = ({ data: { progress, result, error } }) => {
+        const failToStart = () => reject(toError({ name: "WorkerStartError", message: "The import worker did not start" }));
+        // Firefox does not tell when something the worker needs could not be loaded, such as when it is blocked.
+        timer = setTimeout(failToStart, WORKER_START_LIMIT);
+        worker.onmessage = ({ data: { ready: started, progress, result, error } }) => {
+            ready = true;
+            clearTimeout(timer);
+            if (started) return;
             if (progress) onProgress(progress);
             else if (error === undefined) resolve(result);
-            else reject(new Error(error));
+            else reject(toError(error));
         };
-        worker.onerror = (event) => reject(new Error(event.message || "The import stopped"));
-        worker.postMessage(files);
-    }).finally(() => worker.terminate());
+        worker.onerror = (event) => (ready ? reject(new Error(event.message || "The import stopped")) : failToStart());
+        worker.postMessage(message);
+    }).finally(() => {
+        clearTimeout(timer);
+        worker.terminate();
+    });
 }
 
-// Reads files and adds their points to the ones already there. Cancelling leaves those as they were.
-// onProgress gets { stage: "reading" | "sorting", done: 0 to 1, points }.
-// Returns { added, found, read, broken, unsupported, withoutPosition }, where added leaves out duplicates.
+// Reads files and saves their points with the ones already there. Cancelling or failing leaves those
+// as they were. The error is a QuotaExceededError when there is too little space.
+// onProgress gets { stage: "reading" | "sorting" | "saving", done: 0 to 1, points }, and cancelling
+// has no effect once it is saving.
+// Returns { added, found, read, broken, unsupported, withoutPosition, alreadyImported }, where added
+// leaves out duplicates.
 export async function importFiles({ files, onProgress, signal }) {
-    const { datasets, stats } = await readFiles(files, onProgress, signal);
+    const [knownKeys, space] = await Promise.all([ask("getKnownKeys", {}, { signal }), getSpace()]);
+    // Where the space is not known, saving fails if there is too little.
+    const maxBytes = space ? space.quota - space.usage : Infinity;
+    const { datasets, files: filesRead, stats } = await readFiles({ files, knownKeys, maxBytes }, onProgress, signal);
     const found = Object.values(datasets).reduce((sum, { length }) => sum + length, 0);
-    // From here on it cannot be cancelled, as the points would be added anyway.
-    const { added } = await ask("add", datasets, { transfer: Object.values(datasets).flatMap(buffersOf) });
+    if (filesRead.length === 0) return { added: 0, found, ...stats };
+
+    onProgress({ stage: "saving", done: 1, points: found });
+    const { added } = await ask("add", { datasets, files: filesRead }, { transfer: Object.values(datasets).flatMap(buffersOf) });
+    // Not waited for, as some browsers ask the user.
+    if (added > 0) navigator.storage?.persist?.().catch(() => {});
     return { added, found, ...stats };
 }

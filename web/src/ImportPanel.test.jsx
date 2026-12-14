@@ -6,7 +6,7 @@ import { importFiles } from './data';
 vi.mock('./data', () => ({ importFiles: vi.fn() }));
 
 const file = new File(['x'], 'takeout.zip');
-const result = { added: 0, found: 0, read: 0, broken: 0, unsupported: 0, withoutPosition: 0 };
+const result = { added: 0, found: 0, read: 0, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 };
 const pick = () => userEvent.upload(screen.getByLabelText('Files to import'), [file]);
 const untilCancelled = ({ signal }) => new Promise((_, reject) => {
     signal.addEventListener('abort', () => reject(new Error('cancelled')));
@@ -41,6 +41,8 @@ test('shows progress, and says when points were added', async () => {
 
 test.each([
     [{ found: 3, read: 1 }, 'Everything in these files was already here.'],
+    [{ alreadyImported: 9 }, 'Everything in these files was already here.'],
+    [{ alreadyImported: 9, broken: 2 }, 'Everything in these files was already here. 2 files were broken and skipped.'],
     [{ read: 1, withoutPosition: 1 }, 'These files have no activities with a route.'],
     [{ broken: 1 }, 'These files could not be read. They may be damaged.'],
     [{ unsupported: 1 }, 'No activities found. Choose a Google Takeout zip with Fit activities, or .tcx files.'],
@@ -60,6 +62,30 @@ test('says so when the import fails', async () => {
     pick();
 
     expect(await screen.findByText(/The import failed/)).toBeInTheDocument();
+});
+
+test.each([
+    ['QuotaExceededError', /not enough storage space, so nothing was added/],
+    ['WorkerStartError', /an ad blocker may be stopping it/],
+])('explains a %s', async (name, message) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    importFiles.mockRejectedValue(Object.assign(new Error('failed'), { name }));
+    setup();
+    pick();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+});
+
+test('cannot be cancelled while saving', () => {
+    importFiles.mockImplementation(({ onProgress }) => {
+        onProgress({ stage: 'saving', done: 1, points: 5 });
+        return new Promise(() => {});
+    });
+    setup();
+    pick();
+
+    expect(screen.getByText('Saving…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
 });
 
 test('can be cancelled', async () => {

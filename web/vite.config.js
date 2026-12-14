@@ -3,8 +3,8 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
     plugins: [react()],
-    // Only the import worker uses these. Found during an import, they would make the page reload.
-    optimizeDeps: { include: ["@zip.js/zip.js", "saxes"] },
+    // Only the workers use these. Found while they run, they would make the page reload.
+    optimizeDeps: { include: ["@zip.js/zip.js", "idb", "saxes"] },
     server: {
         port: 3000,
         strictPort: true,

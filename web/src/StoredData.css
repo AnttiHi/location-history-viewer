@@ -1,0 +1,43 @@
+.stored-data {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 13px;
+}
+
+.stored-data .settings__title {
+    margin-bottom: 0;
+    font-size: 14px;
+}
+
+.stored-data__files {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+}
+
+.stored-data__files li {
+    display: flex;
+    gap: 8px;
+}
+
+.stored-data__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stored-data__date {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.filter-link.stored-data__delete {
+    color: #ff9c9c;
+}
