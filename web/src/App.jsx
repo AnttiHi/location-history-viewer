@@ -5,7 +5,11 @@ import { closeExample, getStart, openExample } from "./data";
 import { clearStored, readStored } from "./usePersistentState";
 
 // Loaded when it is needed, as the map libraries are large.
-const MapComponent = lazy(() => import("./MapComponent"));
+// The file can be gone after an update of the site, while the page is still open.
+const MapComponent = lazy(() => import("./MapComponent").catch((err) => {
+    console.error(err);
+    return { default: () => <div role="alert" className="app-loading app-failed">The map could not be loaded. Reload the page to try again.</div> };
+}));
 
 const LOADING = { screen: "loading" };
 // Settings about the data that is shown. Others, such as colours, are kept when it is gone.

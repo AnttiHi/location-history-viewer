@@ -85,7 +85,7 @@ export default function StartScreen({ problem = "", onImported, onShowExample })
                     <p>
                         They are read and saved only in this browser, and are not uploaded. The background map comes
                         from <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>, which can see which
-                        areas of the map you look at, but not your points.
+                        areas of the map you look at, but not your points. <a href="privacy.html">More about privacy</a>
                     </p>
                 </section>
             </div>

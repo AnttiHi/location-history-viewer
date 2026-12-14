@@ -1,6 +1,8 @@
 // Where the map gets its data: a worker that holds the points and saves them in the browser. Each function
 // takes one object, which can have an abort signal, and rejects if that is aborted.
 import { buffersOf } from "./columns";
+import dataWorkerUrl from "./dataWorker.js?worker&url";
+import importWorkerUrl from "./importWorker.js?worker&url";
 
 const WORKER_START_LIMIT = 30000;
 
@@ -11,8 +13,16 @@ const waiting = new Map();
 // Errors keep their name on the way from a worker, as that tells when the storage is full.
 const toError = ({ name, message }) => Object.assign(new Error(message), { name });
 
+// The rules about where the page may connect only hold in workers that start from the page itself, not from a
+// file. They have to hold there, as the workers are what reads the files.
+function startWorker(url) {
+    const script = `import ${JSON.stringify(new URL(url, import.meta.url).href)};`;
+    const address = URL.createObjectURL(new Blob([script], { type: "text/javascript" }));
+    return new Worker(address, { type: "module" });
+}
+
 function startDataWorker() {
-    const worker = new Worker(new URL("./dataWorker.js", import.meta.url), { type: "module" });
+    const worker = startWorker(dataWorkerUrl);
     worker.onmessage = ({ data: { id, result, error } }) => {
         const request = waiting.get(id);
         if (!request) return; // cancelled
@@ -97,7 +107,7 @@ async function getSpace() {
 function readFiles(message, onProgress, signal) {
     let ready = false;
     let timer;
-    const worker = new Worker(new URL("./importWorker.js", import.meta.url), { type: "module" });
+    const worker = startWorker(importWorkerUrl);
     return new Promise((resolve, reject) => {
         signal.throwIfAborted();
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });

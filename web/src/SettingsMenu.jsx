@@ -81,6 +81,7 @@ export default function SettingsMenu({ settings, onChange, children }) {
                         />
                     </div>
                     {children}
+                    <a className="settings__link" href="privacy.html" target="_blank">Privacy</a>
                 </div>
             )}
         </div>

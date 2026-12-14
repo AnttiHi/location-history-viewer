@@ -4,9 +4,7 @@ See your walks, runs, rides and location history on one map. It reads the files 
 
 ## Getting started
 
-- Install [Node.js](https://nodejs.org) 22
-- Open a terminal in the "web" folder and run `npm install`
-- Run `npm start`, and open http://localhost:5173
+Open **https://anttihi.github.io/google-fit-history-viewer/** on a computer or a phone. There is nothing to install.
 
 The start screen tells how to get your files, and has an example to try without any. The map opens at your latest activity.
 
@@ -32,17 +30,9 @@ Activities without a route are left out, as there is nothing to show on the map.
 
 The `.json` files hold less accurate location history from a phone, which is kept apart from activities. To switch between the two, open the settings icon and use "Location history".
 
-## Opening on a phone
-
-Run `npm run start:phone` in the "web" folder and open `http://<computer's IP address>:5174`, with the address the computer has in the same network or in a VPN such as Tailscale. If it does not load, check that the computer's firewall allows port 5174 on private networks.
-
-Others in those networks can open the app too, but not see your points, which stay in the browser that imported them.
-
 ## Your location
 
 If you allow the browser to use your location, the map shows it as a blue dot, with a circle for how accurate it is. The button next to the settings icon centres the map on it. The location is not saved or sent anywhere.
-
-Browsers only share the location with `localhost` and `https` addresses, so this does not work on a phone with the address above.
 
 ## Low performance mode
 
@@ -60,8 +50,15 @@ Earlier versions ran in Docker and kept the points in a database. Those are not 
 
 ## Development
 
-Run these in the "web" folder:
+Install [Node.js](https://nodejs.org) 22, and run these in the "web" folder:
 
+- `npm install` gets the packages
+- `npm start` opens the app at http://localhost:5173
+- `npm run start:phone` lets a phone open it at `http://<computer's IP address>:5174`, in the same network or in a VPN such as Tailscale. Browsers do not share the phone's location with this address, as it is not `https`
 - `npm test` runs the tests
 - `npm run lint` checks the code
 - `npm run build` writes the finished site to "web/dist"
+
+Each push to `main` is checked and then published on GitHub Pages. For this, choose "GitHub Actions" as the source under Settings > Pages of the repository.
+
+The built site has rules that only let it connect to itself and to the map source. To use another map source, change its address in both `src/mapStyles.js` and `vite.config.js`, and on the privacy page.
