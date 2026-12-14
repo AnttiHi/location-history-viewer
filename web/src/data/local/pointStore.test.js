@@ -157,3 +157,44 @@ test('deleting leaves nothing', async () => {
     expect((await store.getCount({ source })).count).toBe(0);
     expect(await store.getSummary()).toMatchObject({ points: 0, files: [] });
 });
+
+describe('where to start', () => {
+    const history = (...points) => {
+        const builder = new DatasetBuilder();
+        builder.activities.push({ id: null, type: null, start: null, end: null, distance: null });
+        for (const [hours, lat, lng] of points) builder.addPoint(hours * 3600000, lat, lng, 0, {});
+        return builder.finish();
+    };
+
+    test('is nowhere without data', async () => {
+        expect(await emptyStore().getStart({ preferredSource: source })).toBeNull();
+    });
+
+    test('is around the latest activity', async () => {
+        const store = await storeOf(datasetOf(5), datasetOf(3, { type: 'Running', from: 10 }));
+
+        expect(await store.getStart({ preferredSource: source })).toEqual({ source, bounds: [25, 60.1, 25, 60.12] });
+    });
+
+    test('is around the last day of location history, also when activities are preferred but there are none', async () => {
+        const store = emptyStore();
+        await add(store, { location_history: history([0, 10, 10], [30, 60, 24], [50, 61, 25]) });
+
+        const expected = { source: 'location_history', bounds: [24, 60, 25, 61] };
+        expect(await store.getStart({ preferredSource: 'location_history' })).toEqual(expected);
+        expect(await store.getStart({ preferredSource: source })).toEqual(expected);
+    });
+});
+
+test('a preview is shown until closed, and never saved', async () => {
+    const name = `test-${++databases}`;
+    const store = createPointStore(createStorage(name));
+    await store.getCount({ source });
+    store.openPreview({ activity: datasetOf(4) });
+
+    expect((await store.getCount({ source })).count).toBe(4);
+    expect((await store.getCount({ source: 'location_history' })).count).toBe(0);
+    expect((await createPointStore(createStorage(name)).getCount({ source })).count).toBe(0);
+    await store.closePreview();
+    expect(await store.getStart({ preferredSource: source })).toBeNull();
+});

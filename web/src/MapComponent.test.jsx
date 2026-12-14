@@ -5,6 +5,7 @@ import { deleteStoredData, getCount, getDateRange, getPoints, getStoredData, get
 
 const mockBounds = [24, 60, 25, 61];
 let mockLayers;
+let mockViewState;
 
 const mockLocal = vi.hoisted(() => ({ value: false }));
 vi.mock('./data', () => ({
@@ -16,8 +17,9 @@ vi.mock('./data', () => ({
 vi.mock('@deck.gl/react', async () => {
     const React = await import('react');
     return {
-        DeckGL: ({ ref, layers }) => {
+        DeckGL: ({ ref, layers, viewState }) => {
             mockLayers = layers;
+            mockViewState = viewState;
             React.useImperativeHandle(ref, () => ({ deck: { getViewports: () => [{ getBounds: () => mockBounds }] } }));
             return null;
         },
@@ -227,20 +229,45 @@ describe('importing files', () => {
         expect(screen.getByText('Added 2 points.')).toBeInTheDocument();
     });
 
-    test('deleting the data empties the map and forgets the locked path', async () => {
+    test('deleting the data leaves the map', async () => {
         mockLocal.value = true;
-        localStorage.setItem('fit-history-viewer.lockedActivity', JSON.stringify({ id: 'a', type: 'Walking', time: 0 }));
         serve();
         getStoredData.mockResolvedValue({ points: 2, activities: 1, bytes: 60, files: [{ name: 'a.zip', size: 1, importedAt: 1 }], isProtected: true });
-        deleteStoredData.mockImplementation(async () => serve({ points: [] }));
-        render(<MapComponent />);
-        await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
-
+        deleteStoredData.mockResolvedValue();
+        const onLeave = vi.fn();
+        render(<MapComponent onLeave={onLeave} />);
         userEvent.click(screen.getByRole('button', { name: 'Settings' }));
         userEvent.click(await screen.findByRole('button', { name: 'Delete everything' }));
         userEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
-        await waitFor(() => expect(drawnIds()).toEqual([]));
-        expect(JSON.parse(localStorage.getItem('fit-history-viewer.lockedActivity'))).toBeNull();
+        await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
+    });
+});
+
+describe('starting with local data', () => {
+    const start = { source: 'location_history', bounds: [24, 60, 24.1, 60.1] };
+    beforeEach(() => {
+        mockLocal.value = true;
+        serve();
+    });
+
+    test('opens at the given area and source, without saving the choice', async () => {
+        render(<MapComponent start={start} />);
+        await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
+
+        expect(mockViewState.longitude).toBeCloseTo(24.05);
+        expect(mockViewState.latitude).toBeCloseTo(60.05, 2);
+        expect(getPoints).toHaveBeenCalledWith(expect.objectContaining({ source: 'location_history' }));
+        expect(localStorage.getItem('fit-history-viewer.settings')).toBeNull();
+    });
+
+    test('an example offers to use own files instead of importing to it', async () => {
+        const onLeave = vi.fn();
+        render(<MapComponent start={start} isExample onLeave={onLeave} />);
+        await waitFor(() => expect(drawnIds()).toEqual([1, 3]));
+
+        expect(screen.queryByRole('button', { name: 'Import files' })).not.toBeInTheDocument();
+        userEvent.click(screen.getByRole('button', { name: 'Use your own files' }));
+        expect(onLeave).toHaveBeenCalledTimes(1);
     });
 });

@@ -7,6 +7,27 @@ const withoutWorkout = ({ length, columns, activities }) => ({
     activities,
 });
 
+const DAY = 24 * 60 * 60 * 1000;
+const SOURCES = ["activity", "location_history"];
+
+// [west, south, east, north] around the latest activity, or the last day of location history, which is
+// not divided into activities.
+function boundsOfLatest({ length, columns: { time, lat, lng, activity }, activities }) {
+    const last = length - 1;
+    const isLatest = activities[activity[last]].id === null
+        ? (row) => time[row] >= time[last] - DAY
+        : (row) => activity[row] === activity[last];
+    const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let row = 0; row < length; row++) {
+        if (!isLatest(row)) continue;
+        bounds[0] = Math.min(bounds[0], lng[row]);
+        bounds[1] = Math.min(bounds[1], lat[row]);
+        bounds[2] = Math.max(bounds[2], lng[row]);
+        bounds[3] = Math.max(bounds[3], lat[row]);
+    }
+    return bounds.map((value) => value / DEGREES);
+}
+
 // Answers the same questions as the API, from datasets in memory. Each is read from the storage
 // when it is first needed.
 export function createPointStore(storage) {
@@ -90,6 +111,23 @@ export function createPointStore(storage) {
             });
             return points;
         },
+
+        // What to show first, as { source, bounds }, or null when there is no data. It is the preferred source
+        // unless only the other one has points.
+        async getStart({ preferredSource }) {
+            for (const source of [preferredSource, ...SOURCES.filter((other) => other !== preferredSource)]) {
+                const dataset = await datasetOf(source);
+                if (dataset.length > 0) return { source, bounds: boundsOfLatest(dataset) };
+            }
+            return null;
+        },
+
+        // Shows datasets without saving them, until closePreview.
+        openPreview(imported) {
+            for (const source of SOURCES) datasets.delete(source);
+            for (const source in imported) datasets.set(source, Promise.resolve(withoutWorkout(imported[source])));
+        },
+        closePreview: () => datasets.clear(),
 
         // Saves imported datasets together with the ones that are there, and returns how many points were new.
         // If that fails, what was there stays as it was.

@@ -1,0 +1,163 @@
+.start-screen {
+    display: flex;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(24px, 9vh) 20px 40px;
+    background: #12141a;
+    color: #fff;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.start-screen__content {
+    width: 100%;
+    max-width: 560px;
+}
+
+.start-screen h1 {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 6vw, 36px);
+    font-weight: 600;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+.start-screen h2 {
+    margin: 36px 0 8px;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.start-screen p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.start-screen a {
+    color: #9cc4ff;
+}
+
+.start-screen a:hover {
+    color: #fff;
+}
+
+.start-screen__files {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 190px;
+    margin: 24px 0 14px;
+    padding: 24px 20px;
+    border: 2px dashed rgba(255, 255, 255, 0.28);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    text-align: center;
+}
+
+.start-screen__files--dragging {
+    border-color: #7db4ff;
+    background: rgba(125, 180, 255, 0.14);
+}
+
+.start-screen__files progress {
+    width: min(320px, 100%);
+}
+
+.start-screen__files .filter-link {
+    align-self: center;
+}
+
+.start-screen__choose {
+    padding: 13px 28px;
+    border: 0;
+    border-radius: 8px;
+    background: #3b82f6;
+    color: #fff;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.start-screen__choose:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.start-screen__choose:hover:enabled {
+    background: #5795f8;
+}
+
+.start-screen__choose:focus-visible,
+.start-screen a:focus-visible,
+.start-screen summary:focus-visible {
+    outline: 2px solid #7db4ff;
+    outline-offset: 2px;
+}
+
+.start-screen__hint {
+    max-width: 400px;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 13px;
+}
+
+.start-screen .start-screen__message {
+    color: #ffd08a;
+}
+
+.start-screen__message:empty {
+    display: none;
+}
+
+.start-screen > * > p.start-screen__message {
+    margin-top: 12px;
+}
+
+.start-screen__example.filter-link {
+    font-size: 15px;
+}
+
+.start-screen__example:disabled {
+    color: rgba(255, 255, 255, 0.72);
+    cursor: default;
+}
+
+.export-guides details {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.export-guides summary {
+    padding: 11px 2px;
+    cursor: pointer;
+}
+
+.export-guides ol {
+    margin: 0 0 14px;
+    padding-left: 24px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.export-guides li + li {
+    margin-top: 6px;
+}
+
+.export-guides b {
+    color: #fff;
+    font-weight: 600;
+}
+
+.export-guides details p {
+    margin: 0 0 14px;
+}
+
+/* Phones have nothing to drop files from. */
+@media (hover: none) {
+    .start-screen__drop {
+        display: none;
+    }
+}

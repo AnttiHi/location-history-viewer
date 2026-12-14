@@ -24,6 +24,7 @@ import { defaultActivityColor, hexToRgb } from "./utils/functions/color";
 import { dateRangeToTimes, toLocalDate } from "./utils/functions/dates";
 import { createHoverIndex } from "./utils/functions/hoverIndex";
 import { getBearing } from "./utils/functions/getBearing";
+import { fitBounds } from "./utils/functions/fitBounds";
 import { hslToRgb } from "./utils/functions/hslToRgb";
 
 const DEFAULT_LAYERS = {
@@ -33,7 +34,7 @@ const DEFAULT_LAYERS = {
     heatmap: { visible: false, opacity: 100, radius: 30, intensity: 1, threshold: 0.03 },
 };
 const DEFAULT_OPEN_MENUS = { dates: true };
-const DEFAULT_SETTINGS = { useLocationHistory: false, highlightOnHover: true, lowPerformance: true };
+const DEFAULT_SETTINGS = { useLocationHistory: false, highlightOnHover: false, lowPerformance: true };
 const INITIAL_LOAD_PROGRESS = { loaded: 0, total: null, status: "loading" };
 // Most points loaded in low performance mode.
 const LOW_PERFORMANCE_MAX_POINTS = 200000;
@@ -45,6 +46,8 @@ const HIGHLIGHT_COLOR = [255, 255, 255];
 const LOCATION_COLOR = [59, 130, 246];
 // Centring on the location zooms in to at least this, but never out.
 const LOCATION_MIN_ZOOM = 14;
+const DEFAULT_VIEW = { longitude: 25.5, latitude: 65, zoom: 10 };
+const START_MAX_ZOOM = 16;
 const MAX_DISTANCE = 0.0005;
 const DEFAULT_DATE_RANGE = { from: "", to: "" };
 const NO_ENTRIES = {};
@@ -68,13 +71,24 @@ function createPointParser() {
     });
 }
 
-export default function MapComponent() {
+// Leaves room for the buttons, and for the panel beside the map where the screen is large enough to show it.
+function startView({ bounds }) {
+    const { innerWidth: width, innerHeight: height } = window;
+    const hasPanel = width > 640 && height > 500;
+    return fitBounds(bounds, { width, height, padding: [hasPanel ? 270 : 40, 70], maxZoom: START_MAX_ZOOM });
+}
+
+// With local data, start is the source and the area to open at, and importResult is how the import that
+// led here went. onLeave is called when all data was deleted, or to close the example.
+export default function MapComponent({ start = null, importResult = null, isExample = false, onLeave }) {
     const [layers, setLayers] = usePersistentState("layers.v2", DEFAULT_LAYERS);
     const [dateRange, setDateRange] = usePersistentState("dateRange", DEFAULT_DATE_RANGE);
     const [hiddenActivities, setHiddenActivities] = usePersistentState("hiddenActivities", NO_ACTIVITIES);
     const [activityColors, setActivityColors] = usePersistentState("activityColors", NO_ENTRIES);
     const [openMenus, setOpenMenus] = usePersistentState("openMenus.v2", DEFAULT_OPEN_MENUS);
-    const [settings, setSettings] = usePersistentState("settings", DEFAULT_SETTINGS);
+    const [settings, setSettings] = usePersistentState(
+        "settings", DEFAULT_SETTINGS, start && { useLocationHistory: start.source === "location_history" }
+    );
     const [lockedActivity, setLockedActivity] = usePersistentState("lockedActivity", null);
     const updateSettings = useCallback((changes) => {
         setSettings((prev) => ({ ...prev, ...changes }));
@@ -119,17 +133,14 @@ export default function MapComponent() {
     const areaController = useRef(null);
     const deckRef = useRef(null);
     const [loadProgress, setLoadProgress] = useState(INITIAL_LOAD_PROGRESS);
-    // Change when files have been imported or everything was deleted, to load the points again.
+    // Changes when files have been imported, to load the points again.
     const [importCount, setImportCount] = useState(0);
-    const [deleteCount, setDeleteCount] = useState(0);
 
-    const [viewState, setViewState] = useState({
-        longitude: 25.5,
-        latitude: 65,
-        zoom: 10,
+    const [viewState, setViewState] = useState(() => ({
+        ...(start ? startView(start) : DEFAULT_VIEW),
         pitch: 0,
         bearing: 0,
-    });
+    }));
 
     useEffect(() => {
         // Switching source or performance mode cancels a load still running for the old one.
@@ -206,7 +217,7 @@ export default function MapComponent() {
             controller.abort();
             areaController.current?.abort();
         };
-    }, [dataSource, maxPoints, importCount, deleteCount]);
+    }, [dataSource, maxPoints, importCount]);
 
     const loadVisibleArea = useCallback(async () => {
         const bounds = deckRef.current?.deck?.getViewports()[0]?.getBounds();
@@ -237,11 +248,6 @@ export default function MapComponent() {
             setAreaLoad({ status: "failed", count: null });
         }
     }, [dataSource]);
-
-    const handleDeleted = useCallback(() => {
-        setDeleteCount((prev) => prev + 1);
-        setLockedActivity(null);
-    }, [setLockedActivity]);
 
     const clearArea = useCallback(() => {
         setArea(null);
@@ -549,18 +555,24 @@ export default function MapComponent() {
                     />
                 )}
                 {lockedActivity && <LockedHighlight activity={lockedActivity} onTurnOff={() => setLockedActivity(null)} />}
-                {/* The key clears its message after deleting, and cancels an import that is running. */}
-                {isLocal && (
+                {isExample && (
+                    <div className="import-panel">
+                        <span>These are invented activities.</span>
+                        <button type="button" className="filter-link" onClick={onLeave}>Use your own files</button>
+                    </div>
+                )}
+                {isLocal && !isExample && (
                     <ImportPanel
-                        key={deleteCount}
+                        source={dataSource}
+                        initialResult={importResult}
                         onImported={() => setImportCount((prev) => prev + 1)}
-                        onShowLocationHistory={settings.useLocationHistory ? undefined : () => updateSettings({ useLocationHistory: true })}
+                        onShowSource={(source) => updateSettings({ useLocationHistory: source === "location_history" })}
                     />
                 )}
             </div>
             {deviceLocation && <LocateButton onClick={centreOnLocation} />}
             <SettingsMenu settings={settings} onChange={updateSettings}>
-                {isLocal && <StoredData key={`${importCount}-${deleteCount}`} onDeleted={handleDeleted} />}
+                {isLocal && !isExample && <StoredData key={importCount} onDeleted={onLeave} />}
             </SettingsMenu>
             <LayerControls
                 layers={layers}

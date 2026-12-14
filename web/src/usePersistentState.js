@@ -20,7 +20,7 @@ function mergeStored(defaults, stored) {
     return typeof stored === typeof defaults ? stored : defaults;
 }
 
-function readStored(key, defaults) {
+export function readStored(key, defaults) {
     try {
         const stored = window.localStorage.getItem(STORAGE_PREFIX + key);
         return stored === null ? defaults : mergeStored(defaults, JSON.parse(stored));
@@ -30,8 +30,20 @@ function readStored(key, defaults) {
     }
 }
 
-export default function usePersistentState(key, defaults) {
-    const [value, setValue] = useState(() => readStored(key, defaults));
+export function clearStored(keys) {
+    try {
+        for (const key of keys) window.localStorage.removeItem(STORAGE_PREFIX + key);
+    } catch (err) {
+        console.warn("Could not clear saved settings:", err);
+    }
+}
+
+// The override replaces some of the stored values for now, without saving them.
+export default function usePersistentState(key, defaults, override = null) {
+    const [value, setValue] = useState(() => {
+        const stored = readStored(key, defaults);
+        return override ? { ...stored, ...override } : stored;
+    });
     const savedValue = useRef(value);
 
     // Nothing is saved until the value changes, so untouched options follow new defaults.

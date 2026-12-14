@@ -3,8 +3,8 @@ import App from './App';
 
 vi.mock('./MapComponent', () => ({ default: () => <div>The map</div> }));
 
-test('shows the map', () => {
+test('shows the map', async () => {
     render(<App />);
 
-    expect(screen.getByText('The map')).toBeInTheDocument();
+    expect(await screen.findByText('The map')).toBeInTheDocument();
 });

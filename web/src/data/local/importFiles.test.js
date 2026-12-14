@@ -120,3 +120,22 @@ test('reads every format, and keeps activities apart from location history', asy
     // Files without anything to read yet are not remembered, so that a later version can read them.
     expect(files.map(({ contents }) => contents.length)).toEqual([5, 1]);
 });
+
+test('reads zips inside a zip, as in the export of Garmin', async () => {
+    const inner = await zip('inner.zip', { 'ride.fit': fixture('ride.fit') });
+    const { datasets, files, stats } = await importFiles([await zip('garmin.zip', {
+        'DI_CONNECT/UploadedFiles_0-_Part1.zip': new Uint8Array(await inner.arrayBuffer()),
+        'DI_CONNECT/damaged.zip': new Uint8Array([1, 2, 3]),
+    })]);
+
+    expect(stats).toEqual({ ...noStats, read: 1, broken: 1 });
+    expect(datasets.activity.length).toBeGreaterThan(0);
+    expect(files).toMatchObject([{ name: 'garmin.zip', contents: [expect.any(String)] }]);
+});
+
+test('the example can be read', async () => {
+    const { datasets, stats } = await importFiles([file('example.zip', readFileSync('public/example.zip'))]);
+
+    expect(stats).toEqual({ ...noStats, read: 12 });
+    expect(Object.keys(datasets)).toEqual(['activity']);
+});

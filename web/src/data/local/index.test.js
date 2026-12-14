@@ -172,3 +172,24 @@ describe('an import worker that cannot be loaded', () => {
         await expect(result).resolves.toMatchObject({ added: 0 });
     });
 });
+
+test('the example is given to the data worker without importing it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('zip')));
+    const { emptyDataset } = await import('./columns');
+    const opened = local.openExample({ signal: new AbortController().signal });
+    await vi.waitFor(() => expect(workers).toHaveLength(1));
+    expect(workers[0].sent[0].files).toMatchObject([{ name: 'example.zip' }]);
+    workers[0].answer({ result: { datasets: { activity: emptyDataset() }, files: [], stats } });
+    await vi.waitFor(() => expect(workers).toHaveLength(2));
+    expect(workers[1].sent).toMatchObject([{ method: 'openPreview', args: { activity: {} } }]);
+    workers[1].answer({ id: workers[1].sent[0].id });
+
+    await opened;
+});
+
+test('says so when the example cannot be loaded', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+
+    await expect(local.openExample({ signal: new AbortController().signal })).rejects.toThrow('404');
+    expect(workers).toHaveLength(0);
+});

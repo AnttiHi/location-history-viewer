@@ -2,6 +2,13 @@
   text-align: center;
 }
 
+/* While it is found out whether there is data to show. */
+.app-loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: #12141a;
+}
+
 .App-header {
   background-color: #282c34;
   min-height: 100vh;

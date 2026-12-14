@@ -51,7 +51,9 @@ The API returns all points unless `/locations` and `/locations/count` are given 
 A version without Docker is being built. It reads the same files as the Docker version, listed in [Supported files](#supported-files), and saves the points in the browser, so they are still on the map at the next visit. To try it, install [Node.js](https://nodejs.org) 22 and run this in the "web" folder:
 
 - `npm install`
-- `npm run start:browser`, then open http://localhost:5173 and press "Import files"
+- `npm run start:browser`, then open http://localhost:5173
+
+The start screen tells how to get your files from Google, Strava and Garmin, and has an example to try without any. The map is shown once there is something on it, and opens at your latest activity.
 
 To open it on a phone, run `npm run start:phone` instead and open `http://<computer's IP address>:5174`, with the address the computer has in the same network or in a VPN such as Tailscale. This lets others in those networks open the app too, but not see your points, which stay in the browser that imported them. Browsers do not share the phone's location with this address, as it is not `https`.
 

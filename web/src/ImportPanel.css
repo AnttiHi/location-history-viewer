@@ -19,10 +19,6 @@
     display: none;
 }
 
-.import-panel__count {
-    font-variant-numeric: tabular-nums;
-}
-
 .import-panel .filter-link {
     align-self: center;
 }

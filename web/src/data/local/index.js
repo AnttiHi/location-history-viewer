@@ -49,6 +49,21 @@ export const getTypes = query("getTypes");
 export const getCount = query("getCount");
 export const getPoints = query("getPoints");
 
+// What the map should show first: { source, bounds }, or null when there is no data.
+export const getStart = query("getStart");
+
+// Shows invented activities without saving them, until the example is closed.
+export async function openExample({ signal }) {
+    const response = await fetch(`${import.meta.env.BASE_URL}example.zip`, { signal });
+    if (!response.ok) throw new Error(`The example could not be loaded: ${response.status}`);
+
+    const file = new File([await response.blob()], "example.zip");
+    const { datasets } = await readFiles({ files: [file] }, () => {}, signal);
+    await ask("openPreview", datasets, { signal, transfer: Object.values(datasets).flatMap(buffersOf) });
+}
+
+export const closeExample = () => ask("closePreview", {});
+
 // What is saved: { points, activities, bytes, files: [{ name, size, importedAt }], isProtected }.
 // The browser may delete it when space runs low, unless isProtected.
 export async function getStoredData({ signal }) {

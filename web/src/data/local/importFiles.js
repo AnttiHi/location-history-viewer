@@ -1,4 +1,4 @@
-import { BlobReader, ZipReader, configure } from "@zip.js/zip.js";
+import { BlobReader, BlobWriter, ZipReader, configure } from "@zip.js/zip.js";
 import { BYTES_PER_POINT, DatasetBuilder } from "./columns";
 import { getFileKey } from "./fileKey";
 import { createFitParser } from "./formats/fit";
@@ -54,19 +54,19 @@ async function listItems(files, knownKeys, stats) {
             items.push(item);
         }
     };
-    for (const file of files) {
-        if (isZip(file.name)) {
-            const zip = new ZipReader(new BlobReader(file));
-            try {
-                const entries = await zip.getEntries();
-                const picked = { key: await getFileKey(file), name: file.name, size: file.size };
-                zips.push(zip);
-                for (const entry of entries) {
-                    if (entry.directory) continue;
-                    if (!formatOf(entry.filename)) {
-                        stats.unsupported++;
-                        continue;
-                    }
+
+    async function addZip(getBlob, getPicked) {
+        try {
+            const zip = new ZipReader(new BlobReader(await getBlob()));
+            const entries = await zip.getEntries();
+            const picked = await getPicked();
+            zips.push(zip);
+            for (const entry of entries) {
+                if (entry.directory) continue;
+                if (isZip(entry.filename)) {
+                    // Garmin's export has its activities in zips inside the zip.
+                    await addZip(() => entry.getData(new BlobWriter()), () => picked);
+                } else if (formatOf(entry.filename)) {
                     addItem({
                         key: `${entry.uncompressedSize}-${entry.signature}`, // the zip lists a checksum of each file
                         picked,
@@ -74,10 +74,18 @@ async function listItems(files, knownKeys, stats) {
                         size: entry.uncompressedSize,
                         writeTo: (writable) => entry.getData(writable),
                     });
+                } else {
+                    stats.unsupported++;
                 }
-            } catch {
-                stats.broken++;
             }
+        } catch {
+            stats.broken++;
+        }
+    }
+
+    for (const file of files) {
+        if (isZip(file.name)) {
+            await addZip(() => file, async () => ({ key: await getFileKey(file), name: file.name, size: file.size }));
         } else if (formatOf(file.name)) {
             try {
                 const key = await getFileKey(file);

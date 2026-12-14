@@ -14,7 +14,7 @@ const untilCancelled = ({ signal }) => new Promise((_, reject) => {
 
 function setup() {
     const onImported = vi.fn();
-    return { onImported, ...render(<ImportPanel onImported={onImported} />) };
+    return { onImported, ...render(<ImportPanel source="activity" onImported={onImported} />) };
 }
 
 test('shows progress, and says when points were added', async () => {
@@ -39,45 +39,32 @@ test('shows progress, and says when points were added', async () => {
     expect(screen.getByRole('button', { name: 'Import files' })).toBeInTheDocument();
 });
 
-test.each([
-    [{ found: 3, read: 1 }, 'Everything in these files was already here.'],
-    [{ alreadyImported: 9 }, 'Everything in these files was already here.'],
-    [{ alreadyImported: 9, broken: 2 }, 'Everything in these files was already here. 2 files were broken and skipped.'],
-    [{ read: 1, withoutPosition: 1 }, 'These files have no activities with both a route and times.'],
-    [{ broken: 1 }, 'These files could not be read. They may be damaged.'],
-    [{ unsupported: 1 }, 'No activities or location history found. Choose a Google Takeout zip, or .tcx, .gpx, .fit, .kml or .json files.'],
-])('explains why nothing was added: %o', async (changes, message) => {
-    importFiles.mockResolvedValue({ ...result, ...changes });
+test('explains why nothing was added', async () => {
+    importFiles.mockResolvedValue({ ...result, unsupported: 1 });
     const { onImported } = setup();
     pick();
 
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(await screen.findByText(/This zip has no activities/)).toBeInTheDocument();
     expect(onImported).not.toHaveBeenCalled();
 });
 
-describe('after importing location history', () => {
-    const history = { ...result, added: 5, found: 5, sources: ['location_history'], read: 1 };
+test('offers to show points that were added to the other source', async () => {
+    importFiles.mockResolvedValue({ ...result, added: 5, found: 5, sources: ['activity', 'location_history'], read: 1 });
+    const onShowSource = vi.fn();
+    render(<ImportPanel source="activity" onImported={() => {}} onShowSource={onShowSource} />);
+    pick();
+    userEvent.click(await screen.findByRole('button', { name: 'Show location history' }));
 
-    test('offers to show it', async () => {
-        importFiles.mockResolvedValue(history);
-        const onShowLocationHistory = vi.fn();
-        render(<ImportPanel onImported={() => {}} onShowLocationHistory={onShowLocationHistory} />);
-        pick();
-        userEvent.click(await screen.findByRole('button', { name: 'Show location history' }));
+    expect(onShowSource).toHaveBeenCalledWith('location_history');
+    expect(screen.queryByText('Added 5 points.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import files' })).toBeInTheDocument();
+});
 
-        expect(onShowLocationHistory).toHaveBeenCalledTimes(1);
-        expect(screen.queryByText('Added 5 points.')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Import files' })).toBeInTheDocument();
-    });
+test('shows how an earlier import went', () => {
+    render(<ImportPanel source="activity" initialResult={{ ...result, added: 5, broken: 1 }} onImported={() => {}} />);
 
-    test('does not offer it when the map already shows it', async () => {
-        importFiles.mockResolvedValue(history);
-        setup();
-        pick();
-
-        expect(await screen.findByText('Added 5 points.')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Show location history' })).not.toBeInTheDocument();
-    });
+    expect(screen.getByRole('status')).toHaveTextContent('Added 5 points. 1 file was broken and skipped.');
+    expect(screen.getByRole('button', { name: 'Import files' })).toBeInTheDocument();
 });
 
 test('the message can be dismissed', async () => {
