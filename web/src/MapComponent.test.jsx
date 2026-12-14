@@ -48,7 +48,7 @@ const drawn = () => {
 };
 const opacities = () => [...layer('scatterplot-layer').data.attributes.getFillColor.value].filter((_, i) => i % 4 === 3);
 const cursor = { x: 5, y: 6, viewport: { unproject: () => [24.5, 60.5], zoom: 12, width: 800, height: 600 } };
-const store = (key, value) => localStorage.setItem(`fit-history-viewer.${key}`, JSON.stringify(value));
+const store = (key, value) => localStorage.setItem(`location-history-viewer.${key}`, JSON.stringify(value));
 
 // A promise settled by the test, to look at what happens in between.
 function pending() {
@@ -314,7 +314,7 @@ describe('starting', () => {
         expect(mockDeck.viewState.longitude).toBeCloseTo(24.05);
         expect(mockDeck.viewState.latitude).toBeCloseTo(60.05, 2);
         expect(getDrawing).toHaveBeenCalledWith(expect.objectContaining({ source: 'location_history' }));
-        expect(localStorage.getItem('fit-history-viewer.settings')).toBeNull();
+        expect(localStorage.getItem('location-history-viewer.settings')).toBeNull();
     });
 
     test('an example offers to use own files instead of importing to it', async () => {

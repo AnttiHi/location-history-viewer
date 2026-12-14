@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import usePersistentState from './usePersistentState';
 
-const KEY = 'fit-history-viewer.test';
+const KEY = 'location-history-viewer.test';
 
 beforeEach(() => window.localStorage.clear());
 

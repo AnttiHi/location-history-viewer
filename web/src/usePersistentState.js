@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-const STORAGE_PREFIX = "fit-history-viewer.";
+const STORAGE_PREFIX = "location-history-viewer.";
 
 const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 

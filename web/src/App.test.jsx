@@ -10,7 +10,7 @@ vi.mock('./data', () => ({ closeExample: vi.fn(), getStart: vi.fn(), importFiles
 const start = { source: 'activity', bounds: [24, 60, 25, 61] };
 const result = { added: 5, found: 5, sources: ['activity'], read: 1, broken: 1, unsupported: 0, withoutPosition: 0, alreadyImported: 0 };
 const file = new File(['x'], 'takeout.zip');
-const locked = 'fit-history-viewer.lockedActivity';
+const locked = 'location-history-viewer.lockedActivity';
 const setup = () => render(<App />);
 const startScreen = () => screen.findByRole('heading', { name: 'See everywhere you have been' });
 
@@ -25,7 +25,7 @@ beforeEach(() => {
 test('shows the map at once when there is data, and the start screen never', async () => {
     let answer;
     getStart.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    localStorage.setItem('fit-history-viewer.settings', JSON.stringify({ useLocationHistory: true }));
+    localStorage.setItem('location-history-viewer.settings', JSON.stringify({ useLocationHistory: true }));
     localStorage.setItem(locked, '1');
     setup();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();

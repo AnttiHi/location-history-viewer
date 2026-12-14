@@ -1,6 +1,6 @@
 {
-  "short_name": "Fit History",
-  "name": "Google Fit History Viewer",
+  "short_name": "Location History",
+  "name": "Location History Viewer",
   "icons": [
     {
       "src": "favicon.ico",
