@@ -20,7 +20,7 @@ import useDeviceLocation from "./useDeviceLocation";
 import useDrawing from "./useDrawing";
 import useHover from "./useHover";
 import usePersistentState from "./usePersistentState";
-import { getActivity, getDateRange, getLines, getTypes, isLocal } from "./data";
+import { getActivity, getDateRange, getLines, getTypes } from "./data";
 import { defaultActivityColor, hexToRgb } from "./utils/functions/color";
 import { dateRangeToTimes, toLocalDate } from "./utils/functions/dates";
 import { fitBounds } from "./utils/functions/fitBounds";
@@ -40,7 +40,6 @@ const HIGHLIGHT_COLOR = [255, 255, 255];
 const LOCATION_COLOR = [59, 130, 246];
 // Centring on the location zooms in to at least this, but never out.
 const LOCATION_MIN_ZOOM = 14;
-const DEFAULT_VIEW = { longitude: 25.5, latitude: 65, zoom: 10 };
 const START_MAX_ZOOM = 16;
 const DEFAULT_DATE_RANGE = { from: "", to: "" };
 const NO_ENTRIES = {};
@@ -62,16 +61,15 @@ function startView({ bounds }) {
     return fitBounds(bounds, { width, height, padding: [hasPanel ? 270 : 40, 70], maxZoom: START_MAX_ZOOM });
 }
 
-// With local data, start is the source and the area to open at, and importResult is how the import that
-// led here went. onLeave is called when all data was deleted, or to close the example.
-export default function MapComponent({ start = null, importResult = null, isExample = false, onLeave }) {
+// start is the source and the area to open at, and importResult is how the import that led here went. onLeave is called when all data was deleted, or to close the example.
+export default function MapComponent({ start, importResult = null, isExample = false, onLeave }) {
     const [layers, setLayers] = usePersistentState("layers.v2", DEFAULT_LAYERS);
     const [dateRange, setDateRange] = usePersistentState("dateRange", DEFAULT_DATE_RANGE);
     const [hiddenActivities, setHiddenActivities] = usePersistentState("hiddenActivities", NO_ACTIVITIES);
     const [activityColors, setActivityColors] = usePersistentState("activityColors", NO_ENTRIES);
     const [openMenus, setOpenMenus] = usePersistentState("openMenus.v2", DEFAULT_OPEN_MENUS);
     const [settings, setSettings] = usePersistentState(
-        "settings", DEFAULT_SETTINGS, start && { useLocationHistory: start.source === "location_history" }
+        "settings", DEFAULT_SETTINGS, { useLocationHistory: start.source === "location_history" }
     );
     const [lockedActivity, setLockedActivity] = usePersistentState("lockedActivity", null);
     const updateSettings = useCallback((changes) => {
@@ -114,7 +112,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
     const [importCount, setImportCount] = useState(0);
 
     const [viewState, setViewState] = useState(() => ({
-        ...(start ? startView(start) : DEFAULT_VIEW),
+        ...startView(start),
         pitch: 0,
         bearing: 0,
     }));
@@ -140,7 +138,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
     }, [dataSource, importCount]);
 
     const getBounds = useCallback(() => deckRef.current?.deck?.getViewports()[0]?.getBounds(), []);
-    const { drawing, progress } = useDrawing({ source: dataSource, maxPoints, version: importCount, viewState, getBounds });
+    const { drawing, status } = useDrawing({ source: dataSource, maxPoints, version: importCount, viewState, getBounds });
     const drawingId = drawing?.id;
     const positions = useMemo(() => drawing && { value: drawing.positions, size: 3 }, [drawing]);
 
@@ -348,13 +346,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
                     />
                 )}
             </DeckGL>
-            {progress.status !== "done" && (
-                <LoadingDialog
-                    loaded={progress.loaded}
-                    total={progress.total}
-                    failed={progress.status === "failed"}
-                />
-            )}
+            {status !== "done" && <LoadingDialog failed={status === "failed"} />}
             {hover && <HoverTooltip {...hover} colors={activityColors} />}
             <div className="map-status">
                 {lockedActivity && <LockedHighlight activity={lockedActivity} onTurnOff={() => setLockedActivity(null)} />}
@@ -364,7 +356,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
                         <button type="button" className="filter-link" onClick={onLeave}>Use your own files</button>
                     </div>
                 )}
-                {isLocal && !isExample && (
+                {!isExample && (
                     <ImportPanel
                         source={dataSource}
                         initialResult={importResult}
@@ -375,7 +367,7 @@ export default function MapComponent({ start = null, importResult = null, isExam
             </div>
             {deviceLocation && <LocateButton onClick={centreOnLocation} />}
             <SettingsMenu settings={settings} onChange={updateSettings}>
-                {isLocal && !isExample && <StoredData key={importCount} onDeleted={onLeave} />}
+                {!isExample && <StoredData key={importCount} onDeleted={onLeave} />}
             </SettingsMenu>
             <LayerControls
                 layers={layers}

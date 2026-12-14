@@ -8,13 +8,12 @@ const AREA_MAX_POINTS = 200000;
 const AREA_PADDING = 0.5;
 // How long the map has to stay still first, in milliseconds.
 const AREA_DELAY = 250;
-const LOADING = { status: "loading", loaded: 0, total: null };
 
-// Loads what the map draws. Points that were left out to have at most maxPoints are added for the visible area
+// Loads what the map draws, and tells with status if it is loading, done or failed. Points that were left out to have at most maxPoints are added for the visible area
 // once it has few enough. Getting new values for version loads everything again.
 // getBounds gives the visible area, and viewState is only used to tell when that changes.
 export default function useDrawing({ source, maxPoints, version, viewState, getBounds }) {
-    const [progress, setProgress] = useState(LOADING);
+    const [status, setStatus] = useState("loading");
     const [shown, setShown] = useState({ drawing: null, area: null });
     const { drawing, area } = shown;
 
@@ -23,17 +22,17 @@ export default function useDrawing({ source, maxPoints, version, viewState, getB
         const controller = new AbortController();
         const { signal } = controller;
         setShown({ drawing: null, area: null });
-        setProgress(LOADING);
-        getDrawing({ source, maxPoints, signal, onProgress: (counts) => setProgress({ status: "loading", ...counts }) })
+        setStatus("loading");
+        getDrawing({ source, maxPoints, signal })
             .then((loaded) => {
                 if (signal.aborted) return;
                 setShown({ drawing: loaded, area: null });
-                setProgress((prev) => ({ ...prev, status: "done" }));
+                setStatus("done");
             })
             .catch((err) => {
                 if (signal.aborted) return;
                 console.error(err);
-                setProgress((prev) => ({ ...prev, status: "failed" }));
+                setStatus("failed");
             });
         return () => controller.abort();
     }, [source, maxPoints, version]);
@@ -70,5 +69,5 @@ export default function useDrawing({ source, maxPoints, version, viewState, getB
         };
     }, [isThinned, area, source, maxPoints, viewState, getBounds]);
 
-    return { drawing, progress };
+    return { drawing, status };
 }

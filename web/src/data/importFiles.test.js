@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js';
 import { importFiles } from './importFiles';
 
-const fixture = (name) => new Uint8Array(readFileSync(`src/data/local/fixtures/${name}`));
+const fixture = (name) => new Uint8Array(readFileSync(`src/data/fixtures/${name}`));
 const noStats = { read: 0, broken: 0, unsupported: 0, withoutPosition: 0, alreadyImported: 0 };
 const file = (name, contents) => new File([contents], name);
 

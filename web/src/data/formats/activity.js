@@ -25,7 +25,7 @@ export function totalsOf(laps) {
     };
 }
 
-// The type that a free-form name of a sport stands for, as in the loader.
+// The type that a free-form name of a sport stands for.
 export function typeFromName(name) {
     const lowered = (name ?? "").trim().toLowerCase();
     if (lowered.includes("run")) return "Running";
@@ -36,7 +36,7 @@ export function typeFromName(name) {
     return copyText(spaced[0].toUpperCase() + spaced.slice(1));
 }
 
-// Files without an id for their activity use its first time, written as in the loader.
+// Files without an id for their activity use its first time.
 export const idFromTime = (time) => {
     const text = new Date(time).toISOString().slice(0, -1);
     return text.endsWith(".000") ? text.slice(0, -4) : `${text}000`;

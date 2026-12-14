@@ -1,13 +1,12 @@
 import React from "react";
 import "./LoadingDialog.css";
 
-export default function LoadingDialog({ loaded, total, failed }) {
+export default function LoadingDialog({ failed }) {
     return (
         <div className="loading-dialog" role="status">
-            <div className="loading-dialog__title">{failed ? "Could not load all points" : "Loading points"}</div>
-            {total !== null && (
-                <div className="loading-dialog__count">{loaded.toLocaleString()} / {total.toLocaleString()}</div>
-            )}
+            <div className="loading-dialog__title">
+                {failed ? "The points could not be loaded. Reload the page to try again." : "Loading points"}
+            </div>
         </div>
     );
 }

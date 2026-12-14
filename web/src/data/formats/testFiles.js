@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs";
 import { DatasetBuilder } from "../columns";
 
-export const readFixture = (name) => new Uint8Array(readFileSync(`src/data/local/fixtures/${name}`));
+export const readFixture = (name) => new Uint8Array(readFileSync(`src/data/fixtures/${name}`));
 
-// Saved from the Python loader by loader/save_expected.py: points as [lat, lng, time, type, activity id].
-export const expected = JSON.parse(readFileSync("src/data/local/expected.json", "utf8"));
+// What the Python loader of the earlier Docker version made of the test files: points as [lat, lng, time, type, activity id].
+export const expected = JSON.parse(readFileSync("src/data/expected.json", "utf8"));
 
 export async function parse(createParser, bytes, pieceSize = bytes.length) {
     const builder = new DatasetBuilder();

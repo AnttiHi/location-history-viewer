@@ -1,6 +1,6 @@
 // What the map draws is kept as number arrays, as objects for millions of points take too much memory.
 // The map gets positions to draw, and asks here for lines and for what is under the cursor.
-import { DEGREES } from "./local/columns";
+import { DEGREES } from "./columns";
 import { getBearing } from "../utils/functions/getBearing";
 import { hslToRgb } from "../utils/functions/hslToRgb";
 

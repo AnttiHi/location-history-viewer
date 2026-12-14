@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { createDrawings } from './drawing';
-import { DEGREES } from './local/columns';
+import { DEGREES } from './columns';
 
 const ZOOM = 16;
 const LAT = 65;

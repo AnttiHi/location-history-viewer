@@ -1,6 +1,6 @@
 // FIT is a binary format: a header, messages and a checksum. A message is preceded somewhere by a
 // definition, which lists the number, size and type of each field. The checksum is not compared, as
-// some devices get it wrong and the loader reads those files too.
+// some devices get it wrong.
 // Reading past the end would be a RangeError, which the import takes for running out of memory, so
 // each place is checked first.
 const TIMESTAMP = 253;

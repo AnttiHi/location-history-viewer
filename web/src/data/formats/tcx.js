@@ -28,7 +28,7 @@ export function createTcxParser(builder) {
             activity.position = { lat: toNumber(point.lat), lng: toNumber(point.lng) };
         }
         // A point without a position has the previous one, so that its workout values are kept.
-        // As in the Docker version, a point with the same time as the one before it is left out.
+        // A point with the same time as the one before it is left out.
         if (activity.position && point.time !== undefined) {
             // The record is filled in when the activity ends.
             activity.index ??= builder.activities.push(null) - 1;

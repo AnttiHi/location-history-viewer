@@ -3,14 +3,13 @@ import userEvent from '@testing-library/user-event';
 import MapComponent from './MapComponent';
 import { deleteStoredData, findArea, findPoint, getActivity, getDateRange, getDrawing, getLines, getStoredData, getTypes, importFiles } from './data';
 
+const start = { source: 'activity', bounds: [24, 60, 24.1, 60.1] };
 const mockBounds = [24, 60, 25, 61];
 let mockDeck;
 
-const mockLocal = vi.hoisted(() => ({ value: false }));
 vi.mock('./data', () => ({
     findArea: vi.fn(), findPoint: vi.fn(), forgetOlder: vi.fn(async () => {}), getActivity: vi.fn(), getDateRange: vi.fn(),
     getDrawing: vi.fn(), getLines: vi.fn(), getTypes: vi.fn(), importFiles: vi.fn(), deleteStoredData: vi.fn(), getStoredData: vi.fn(),
-    get isLocal() { return mockLocal.value; },
 }));
 // Drawing needs WebGL, so these only keep what they are given.
 vi.mock('@deck.gl/react', async () => {
@@ -63,11 +62,11 @@ function serve(drawing = drawingOf([1, 3])) {
     getTypes.mockResolvedValue([{ type: 'Walking', count: 4 }]);
     getDrawing.mockResolvedValue(drawing);
     findArea.mockResolvedValue(null);
+    getStoredData.mockResolvedValue({ points: 0, activities: 0, bytes: 0, files: [], isProtected: false });
 }
 
 beforeEach(() => {
     vi.clearAllMocks();
-    mockLocal.value = false;
     localStorage.clear();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -76,16 +75,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('loading', () => {
-    test('shows progress until the points are drawn', async () => {
+    test('says that it is loading until the points are drawn', async () => {
         serve();
         const loading = pending();
         getDrawing.mockReturnValue(loading.promise);
-        render(<MapComponent />);
-        const { onProgress, ...request } = getDrawing.mock.calls[0][0];
-        act(() => onProgress({ loaded: 0, total: 2 }));
+        render(<MapComponent start={start} />);
 
-        expect(screen.getByText('0 / 2')).toBeInTheDocument();
-        expect(request).toMatchObject({ source: 'activity', maxPoints: 200000 });
+        expect(screen.getByText('Loading points')).toBeInTheDocument();
+        expect(getDrawing).toHaveBeenCalledWith(expect.objectContaining({ source: 'activity', maxPoints: 200000 }));
         await act(async () => loading.resolve(drawingOf([1, 3])));
         expect(screen.queryByText('Loading points')).not.toBeInTheDocument();
         expect(drawn()).toEqual([1, 3]);
@@ -94,24 +91,24 @@ describe('loading', () => {
     test('says so when the points cannot be loaded', async () => {
         serve();
         getDrawing.mockRejectedValue(new Error('no connection'));
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
 
-        expect(await screen.findByText('Could not load all points')).toBeInTheDocument();
+        expect(await screen.findByText('The points could not be loaded. Reload the page to try again.')).toBeInTheDocument();
     });
 
     test('draws the points even if the other requests fail', async () => {
         serve();
         [getDateRange, getTypes].forEach((request) => request.mockRejectedValue(new Error('no connection')));
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
 
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
-        expect(screen.queryByText('Could not load all points')).not.toBeInTheDocument();
+        expect(screen.queryByText('The points could not be loaded. Reload the page to try again.')).not.toBeInTheDocument();
     });
 
     test('draws nothing when there are no points', async () => {
         store('layers.v2', { lines: { visible: true }, heatmap: { visible: true } });
         serve(drawingOf([]));
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(screen.queryByText('Loading points')).not.toBeInTheDocument());
 
         expect(mockDeck.layers.filter(Boolean)).toEqual([]);
@@ -122,7 +119,7 @@ describe('loading', () => {
         serve();
         const old = pending();
         getDrawing.mockImplementation(({ source }) => (source === 'activity' ? old.promise : Promise.resolve(drawingOf([7]))));
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         const { signal } = getDrawing.mock.calls[0][0];
         userEvent.click(screen.getByRole('button', { name: 'Settings' }));
         userEvent.click(screen.getByLabelText('Use location history'));
@@ -130,12 +127,12 @@ describe('loading', () => {
         await act(async () => old.reject(new Error('aborted')));
 
         await waitFor(() => expect(drawn()).toEqual([7]));
-        expect(screen.queryByText('Could not load all points')).not.toBeInTheDocument();
+        expect(screen.queryByText('The points could not be loaded. Reload the page to try again.')).not.toBeInTheDocument();
     });
 
     test('turning off low performance mode loads again without a limit', async () => {
         serve();
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         userEvent.click(screen.getByRole('button', { name: 'Settings' }));
         userEvent.click(screen.getByLabelText('Low performance mode'));
 
@@ -151,7 +148,7 @@ describe('full detail of the visible area', () => {
 
     test('is loaded by itself where there are few enough points', async () => {
         serve(drawingOf([1, 3], { step: 2 }));
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         findArea.mockResolvedValue(padded);
         getDrawing.mockResolvedValue(drawingOf([1, 2, 3], { step: 2 }));
@@ -171,7 +168,7 @@ describe('full detail of the visible area', () => {
     test('is removed again when there are too many', async () => {
         serve(drawingOf([1, 3], { step: 2 }));
         findArea.mockResolvedValue([24.2, 60, 25, 61]); // less than what is visible, as after zooming out
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(getDrawing).toHaveBeenCalledTimes(2));
         findArea.mockResolvedValue(null);
         await move(24.6);
@@ -181,7 +178,7 @@ describe('full detail of the visible area', () => {
 
     test('is not needed when every point is already there', async () => {
         serve();
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
 
@@ -192,7 +189,7 @@ describe('full detail of the visible area', () => {
 describe('drawing', () => {
     test('filtering hides points without sending their positions again', async () => {
         serve();
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(opacities()).toEqual([255, 255]));
         const positions = layer('scatterplot-layer').data.attributes.getPosition;
         userEvent.click(screen.getByRole('button', { name: /^Activities/ }));
@@ -206,7 +203,7 @@ describe('drawing', () => {
         store('layers.v2', { lines: { visible: true, opacity: 20, width: 3 } });
         serve(drawingOf([1, 3, 4], { step: 50 }));
         getLines.mockResolvedValue({ colors: new Uint8Array(8), widths: Float32Array.of(1, 0) });
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
 
         await waitFor(() => expect(layer('line-layer')).toMatchObject({ widthScale: 3, data: { length: 2 } }));
         const { getSourcePosition, getTargetPosition, getWidth } = layer('line-layer').data.attributes;
@@ -218,7 +215,7 @@ describe('drawing', () => {
         serve();
         findPoint.mockResolvedValue({ type: 'Walking', activityId: 'a', time: 0 });
         getActivity.mockResolvedValue({ points: Float64Array.of(1, 60, 0), sources: new Float64Array(0), targets: new Float64Array(0) });
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         await act(async () => mockDeck.onHover(cursor));
         expect(screen.getByRole('tooltip')).toHaveTextContent('Walking');
@@ -234,7 +231,7 @@ describe('drawing', () => {
 
     test('points under the credits of the map do not react', async () => {
         serve();
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         const credits = document.createElement('div');
         credits.className = 'maplibregl-ctrl';
@@ -249,7 +246,7 @@ describe('drawing', () => {
 
     test('looks for one point at a time, and for the newest position next', async () => {
         serve();
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         const first = pending();
         findPoint.mockReturnValueOnce(first.promise).mockResolvedValue({ type: 'Running', activityId: 'b', time: 0 });
@@ -263,7 +260,7 @@ describe('drawing', () => {
 
     test('an answer that comes after the map has moved is not shown', async () => {
         serve();
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
         const late = pending();
         findPoint.mockReturnValueOnce(late.promise);
@@ -276,18 +273,9 @@ describe('drawing', () => {
 });
 
 describe('importing files', () => {
-    test('is not offered when the data comes from the API', async () => {
-        serve();
-        render(<MapComponent />);
-        await waitFor(() => expect(drawn()).toEqual([1, 3]));
-
-        expect(screen.queryByRole('button', { name: 'Import files' })).not.toBeInTheDocument();
-    });
-
     test('loads the points again after an import', async () => {
-        mockLocal.value = true;
         serve(drawingOf([]));
-        render(<MapComponent />);
+        render(<MapComponent start={start} />);
         await waitFor(() => expect(screen.queryByText('Loading points')).not.toBeInTheDocument());
         expect(drawn()).toEqual([]);
 
@@ -300,12 +288,11 @@ describe('importing files', () => {
     });
 
     test('deleting the data leaves the map', async () => {
-        mockLocal.value = true;
         serve();
         getStoredData.mockResolvedValue({ points: 2, activities: 1, bytes: 60, files: [{ name: 'a.zip', size: 1, importedAt: 1 }], isProtected: true });
         deleteStoredData.mockResolvedValue();
         const onLeave = vi.fn();
-        render(<MapComponent onLeave={onLeave} />);
+        render(<MapComponent start={start} onLeave={onLeave} />);
         userEvent.click(screen.getByRole('button', { name: 'Settings' }));
         userEvent.click(await screen.findByRole('button', { name: 'Delete everything' }));
         userEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -314,15 +301,14 @@ describe('importing files', () => {
     });
 });
 
-describe('starting with local data', () => {
-    const start = { source: 'location_history', bounds: [24, 60, 24.1, 60.1] };
+describe('starting', () => {
+    const history = { ...start, source: 'location_history' };
     beforeEach(() => {
-        mockLocal.value = true;
         serve();
     });
 
     test('opens at the given area and source, without saving the choice', async () => {
-        render(<MapComponent start={start} />);
+        render(<MapComponent start={history} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
 
         expect(mockDeck.viewState.longitude).toBeCloseTo(24.05);
@@ -333,7 +319,7 @@ describe('starting with local data', () => {
 
     test('an example offers to use own files instead of importing to it', async () => {
         const onLeave = vi.fn();
-        render(<MapComponent start={start} isExample onLeave={onLeave} />);
+        render(<MapComponent start={history} isExample onLeave={onLeave} />);
         await waitFor(() => expect(drawn()).toEqual([1, 3]));
 
         expect(screen.queryByRole('button', { name: 'Import files' })).not.toBeInTheDocument();

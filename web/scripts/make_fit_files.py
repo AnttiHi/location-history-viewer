@@ -1,11 +1,11 @@
 """Write the FIT files that the web app's tests read. They are binary, so this shows what is in them.
 
-Run from the repository root: python loader/make_fit_files.py
+Run in the "web" folder: python scripts/make_fit_files.py
 """
 import struct
 from pathlib import Path
 
-FIXTURES = Path("web/src/data/local/fixtures")
+FIXTURES = Path("src/data/fixtures")
 FIT_EPOCH = 631065600
 START = 1717232400 - FIT_EPOCH  # 2024-06-01T09:00:00Z
 RECORD, SESSION, LAP, SPORT, TIMESTAMP = 20, 18, 19, 12, 253

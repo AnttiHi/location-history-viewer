@@ -1,4 +1,4 @@
-import { createDrawings } from "../drawing";
+import { createDrawings } from "./drawing";
 import { DEGREES, MAP_NAMES, mergeDatasets } from "./columns";
 
 // The map does not need the workout columns, so they are only in memory while importing.

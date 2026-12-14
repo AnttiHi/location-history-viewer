@@ -48,7 +48,7 @@ const toPoint = (get) => ({
     speed: scale(get(73) ?? get(6), 1000) ?? undefined,
 });
 
-// Adds a FIT file to the builder as one activity, as the loader does. Points without a position are left out.
+// Adds a FIT file to the builder as one activity. Points without a position are left out.
 export function createFitParser(builder) {
     const pieces = [];
 
